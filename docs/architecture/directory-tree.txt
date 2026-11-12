@@ -1,0 +1,116 @@
+uniexam/
+├── README.md                       # hướng dẫn chạy: docker compose up
+├── .env.example
+├── .gitignore
+├── docker-compose.yml              # db + public-api + private-api + grading-worker + frontend
+├── Makefile                        # up / down / logs / migrate / seed / test
+│
+├── docs/
+│   ├── specs/                      # specs chức năng (UC01A … UC04A)
+│   ├── architecture/               # sơ đồ kiến trúc, luồng làm bài → nộp → chấm
+│   └── db/                         # ERD, từ điển dữ liệu
+│
+├── contracts/                      # hợp đồng dùng chung giữa các service
+│   ├── openapi/
+│   │   ├── public-api.yaml
+│   │   └── private-api.yaml
+│   ├── events/                     # submission.created, submission.graded
+│   └── enums/                      # role, exam-status, submission-status, question-type
+│
+├── packages/                       # thư viện nội bộ
+│   ├── db/
+│   │   ├── schema/                 # user, question, exam-paper, exam, exam-audience,
+│   │   │                           # exam-session, answer, submission, grading-result
+│   │   ├── migrations/
+│   │   └── seeds/
+│   ├── auth/                       # ký/xác thực JWT, RBAC (student|teacher|admin)
+│   ├── observability/              # logger, helper health-check
+│   └── config/                     # đọc và validate biến môi trường
+│
+├── frontend/
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   ├── public/
+│   └── src/
+│       ├── app/                    # router, providers, route guard theo vai trò
+│       ├── pages/
+│       │   ├── login/
+│       │   ├── student/
+│       │   │   ├── exam-list/      # UC01A  trang "Kỳ thi"
+│       │   │   ├── exam-detail/    # UC01A  trang "Chi tiết kỳ thi"
+│       │   │   ├── exam-room/      # UC01B, UC01C  làm bài + nộp bài
+│       │   │   └── results/        # UC01D  trang "Kết quả thi"
+│       │   ├── teacher/
+│       │   │   ├── question-bank/  # UC02A  "Ngân hàng câu hỏi"
+│       │   │   ├── exam-papers/    # UC02B  "Đề thi"
+│       │   │   ├── exams/          # UC02C  "Kỳ thi"
+│       │   │   └── exam-results/   # UC02D  "Kết quả kỳ thi"
+│       │   └── admin/
+│       │       ├── accounts/       # UC03A  "Quản lý tài khoản"
+│       │       └── system-status/  # UC03A  "Trạng thái hệ thống"
+│       ├── features/
+│       │   ├── exam-taking/        # countdown-timer, question-palette, flag-review,
+│       │   │                       # autosave, submit-dialog
+│       │   ├── question-editor/
+│       │   ├── paper-builder/      # chọn tay / tạo đề tự động theo điều kiện
+│       │   ├── exam-form/          # tạo nháp, cập nhật, kiểm tra, phát hành
+│       │   └── publish-results/
+│       ├── entities/               # exam, question, submission, user (type + api + ui nhỏ)
+│       └── shared/
+│           ├── api/                # http client, interceptor gắn JWT
+│           ├── auth/
+│           ├── ui/
+│           └── lib/
+│
+├── services/
+│   ├── public-api/                 # đăng nhập, CRUD, xem kết quả
+│   │   ├── Dockerfile
+│   │   ├── .dockerignore
+│   │   ├── src/
+│   │   │   ├── main
+│   │   │   ├── middleware/         # authenticate (JWT), authorize (role), error
+│   │   │   ├── health/             # GET /health
+│   │   │   └── modules/            # mỗi module: controller / service / repository / dto
+│   │   │       ├── auth/           # đăng nhập, cấp JWT
+│   │   │       ├── student-exams/  # UC01A  (DTO không có đáp án)
+│   │   │       ├── student-results/# UC01D  (chỉ trả điểm khi "đã công bố")
+│   │   │       ├── question-bank/  # UC02A
+│   │   │       ├── exam-papers/    # UC02B
+│   │   │       ├── exams/          # UC02C
+│   │   │       ├── exam-results/   # UC02D
+│   │   │       ├── admin-users/    # UC03A
+│   │   │       └── system-status/  # UC03A  gọi health 4 service và tổng hợp
+│   │   └── tests/
+│   │
+│   ├── private-api/                # lõi phiên thi
+│   │   ├── Dockerfile
+│   │   ├── .dockerignore
+│   │   ├── src/
+│   │   │   ├── main
+│   │   │   ├── middleware/
+│   │   │   ├── health/
+│   │   │   ├── jobs/               # exam-lifecycle: tự mở / khóa bài / đóng kỳ thi,
+│   │   │   │                       # tự nộp khi hết giờ
+│   │   │   └── modules/
+│   │   │       ├── exam-sessions/  # UC01B  kiểm tra quyền dự thi, tạo phiên, tải đề
+│   │   │       ├── answers/        # UC01B  autosave, đánh dấu xem lại
+│   │   │       ├── submissions/    # UC01C  chốt bài, trạng thái "chờ chấm", phát event
+│   │   │       └── grading-gateway/# nơi worker lấy bài nộp, đáp án đúng, ghi điểm
+│   │   └── tests/
+│   │
+│   └── grading-worker/             # UC04A
+│       ├── Dockerfile
+│       ├── .dockerignore
+│       ├── src/
+│       │   ├── main
+│       │   ├── consumer/           # nhận bài "chờ chấm" (queue hoặc polling)
+│       │   ├── graders/            # multiple-choice-grader
+│       │   ├── scoring/            # tính điểm theo barem
+│       │   ├── clients/            # gọi private-api / DB
+│       │   └── health/
+│       └── tests/
+│
+├── tests/
+│   └── e2e/                        # soạn đề → phát hành → thi → nộp → chấm → công bố
+│
+└── scripts/                        # seed dữ liệu mẫu, tạo admin đầu tiên

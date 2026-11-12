@@ -1,0 +1,162 @@
+import { useState } from 'react';
+import { DIFFICULTIES, type Difficulty } from '@uniexam/contracts';
+import type { Question, QuestionFilters, QuestionInput } from '../../entities/question/types';
+import { difficultyLabel, optionLetter } from '../../shared/lib';
+import { Button, ErrorAlert, Field } from '../../shared/ui';
+
+interface DraftOption {
+  text: string;
+  correct: boolean;
+}
+
+const MAX_OPTIONS = 8;
+
+/** Kiểm tra giống phía server (UC02A): có nội dung, có đáp án đúng, điểm lớn hơn 0. */
+export function validateQuestionForm(f: { subject: string; content: string; options: DraftOption[]; points: number }): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!f.subject.trim()) errors.subject = 'Nhập môn học';
+  if (!f.content.trim()) errors.content = 'Nhập nội dung câu hỏi';
+  if (f.options.length < 2) errors.options = 'Cần ít nhất 2 lựa chọn';
+  else if (f.options.some((o) => !o.text.trim())) errors.options = 'Nội dung các lựa chọn không được để trống';
+  else if (!f.options.some((o) => o.correct)) errors.options = 'Chọn ít nhất một đáp án đúng';
+  if (!(f.points > 0)) errors.points = 'Điểm phải lớn hơn 0';
+  return errors;
+}
+
+/** UC02A: biểu mẫu thêm/sửa câu hỏi trắc nghiệm kèm đáp án đúng và barem điểm. */
+export function QuestionForm({
+  initial,
+  filters,
+  onSave,
+  onCancel
+}: {
+  initial?: Question;
+  filters?: QuestionFilters;
+  onSave: (input: QuestionInput) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [subject, setSubject] = useState(initial?.subject ?? '');
+  const [chapter, setChapter] = useState(initial?.chapter ?? '');
+  const [topic, setTopic] = useState(initial?.topic ?? '');
+  const [difficulty, setDifficulty] = useState<Difficulty>(initial?.difficulty ?? 'medium');
+  const [content, setContent] = useState(initial?.content ?? '');
+  const [points, setPoints] = useState<number>(initial?.points ?? 1);
+  const [options, setOptions] = useState<DraftOption[]>(
+    initial
+      ? initial.options.map((o) => ({ text: o.text, correct: initial.correctOptionIds.includes(o.id) }))
+      : [
+          { text: '', correct: false },
+          { text: '', correct: false },
+          { text: '', correct: false },
+          { text: '', correct: false }
+        ]
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [serverError, setServerError] = useState<unknown>();
+
+  const setOption = (i: number, patch: Partial<DraftOption>) =>
+    setOptions((prev) => prev.map((o, idx) => (idx === i ? { ...o, ...patch } : o)));
+
+  const submit = async () => {
+    const found = validateQuestionForm({ subject, content, options, points });
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    setBusy(true);
+    setServerError(undefined);
+    try {
+      await onSave({
+        subject: subject.trim(),
+        chapter: chapter.trim(),
+        topic: topic.trim(),
+        difficulty,
+        type: 'multiple_choice',
+        content: content.trim(),
+        points,
+        // Mã lựa chọn theo thứ tự A, B, C... để đồng nhất với bảng đáp án.
+        options: options.map((o, i) => ({ id: optionLetter(i), text: o.text.trim() })),
+        correctOptionIds: options.flatMap((o, i) => (o.correct ? [optionLetter(i)] : []))
+      });
+    } catch (err) {
+      setServerError(err);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack">
+      <ErrorAlert error={serverError} />
+      <div className="form-grid">
+        <Field label="Môn học" error={errors.subject}>
+          <input type="text" list="qf-subjects" value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <datalist id="qf-subjects">{filters?.subjects.map((s) => <option key={s} value={s} />)}</datalist>
+        </Field>
+        <Field label="Chương">
+          <input type="text" list="qf-chapters" value={chapter} onChange={(e) => setChapter(e.target.value)} />
+          <datalist id="qf-chapters">{filters?.chapters.map((s) => <option key={s} value={s} />)}</datalist>
+        </Field>
+        <Field label="Chủ đề">
+          <input type="text" list="qf-topics" value={topic} onChange={(e) => setTopic(e.target.value)} />
+          <datalist id="qf-topics">{filters?.topics.map((s) => <option key={s} value={s} />)}</datalist>
+        </Field>
+        <Field label="Độ khó">
+          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}>
+            {DIFFICULTIES.map((d) => (
+              <option key={d} value={d}>
+                {difficultyLabel[d]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Loại câu">
+          <select value="multiple_choice" disabled>
+            <option value="multiple_choice">Trắc nghiệm</option>
+          </select>
+        </Field>
+        <Field label="Số điểm (barem)" error={errors.points}>
+          <input type="number" min="0" step="0.25" value={points} onChange={(e) => setPoints(Number(e.target.value))} />
+        </Field>
+        <Field label="Nội dung câu hỏi" error={errors.content} className="full">
+          <textarea value={content} onChange={(e) => setContent(e.target.value)} />
+        </Field>
+      </div>
+
+      <div>
+        <div className="row between" style={{ marginBottom: 8 }}>
+          <strong>Các lựa chọn</strong>
+          <span className="muted small">Tích vào ô "Đúng" để đánh dấu đáp án đúng (có thể chọn nhiều)</span>
+        </div>
+        <div className="stack" style={{ gap: 8 }}>
+          {options.map((o, i) => (
+            <div key={i} className="row" style={{ flexWrap: 'nowrap' }}>
+              <strong style={{ width: 20 }}>{optionLetter(i)}</strong>
+              <input type="text" value={o.text} onChange={(e) => setOption(i, { text: e.target.value })} placeholder={`Lựa chọn ${optionLetter(i)}`} />
+              <label className="row" style={{ gap: 4, whiteSpace: 'nowrap' }}>
+                <input type="checkbox" style={{ width: 'auto' }} checked={o.correct} onChange={(e) => setOption(i, { correct: e.target.checked })} />
+                Đúng
+              </label>
+              <Button small disabled={options.length <= 2} onClick={() => setOptions((prev) => prev.filter((_, idx) => idx !== i))} aria-label={`Xóa lựa chọn ${optionLetter(i)}`}>
+                ✕
+              </Button>
+            </div>
+          ))}
+        </div>
+        {errors.options && <div className="field"><span className="error-text">{errors.options}</span></div>}
+        <div style={{ marginTop: 8 }}>
+          <Button small disabled={options.length >= MAX_OPTIONS} onClick={() => setOptions((prev) => [...prev, { text: '', correct: false }])}>
+            + Thêm lựa chọn
+          </Button>
+        </div>
+      </div>
+
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <Button onClick={onCancel} disabled={busy}>
+          Hủy
+        </Button>
+        <Button variant="primary" onClick={submit} disabled={busy}>
+          {busy ? 'Đang lưu...' : 'Lưu'}
+        </Button>
+      </div>
+    </div>
+  );
+}

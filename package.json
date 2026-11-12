@@ -1,0 +1,36 @@
+{
+  "name": "uniexam",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hệ thống thi trắc nghiệm trực tuyến UniExam",
+  "workspaces": [
+    "contracts",
+    "packages/*",
+    "services/*",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run typecheck",
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "vitest run --config tests/e2e/vitest.config.ts",
+    "migrate": "tsx scripts/migrate.ts",
+    "seed": "tsx scripts/seed-demo.ts",
+    "create-admin": "tsx scripts/create-admin.ts",
+    "cleanup": "tsx scripts/cleanup.ts",
+    "dev:public-api": "npm run dev -w @uniexam/public-api",
+    "dev:private-api": "npm run dev -w @uniexam/private-api",
+    "dev:grading-worker": "npm run dev -w @uniexam/grading-worker",
+    "dev:frontend": "npm run dev -w @uniexam/frontend"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "tsx": "^4.16.2",
+    "typescript": "^5.5.3",
+    "vitest": "^2.0.3"
+  }
+}
