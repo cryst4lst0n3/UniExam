@@ -11,6 +11,7 @@ export const publishResultsDto = z.object({
 
 export interface ReviewedQuestion {
   id: string;
+  type: string;
   position: number;
   content: string;
   options: QuestionOption[];

@@ -8,7 +8,11 @@ import { pickQuestions } from './paper-generator';
 const scope = (user: AuthUser) => (user.role === 'admin' ? undefined : user.id);
 
 /** Câu hỏi hợp lệ để đưa vào đề: có đáp án đúng nằm trong lựa chọn và điểm > 0. */
-export function isQuestionComplete(q: Pick<QuestionRow, 'options' | 'correctOptionIds' | 'points' | 'content'>): boolean {
+export function isQuestionComplete(q: Pick<QuestionRow, 'type' | 'options' | 'correctOptionIds' | 'points' | 'content'>): boolean {
+  if (q.type === 'fill_blank') {
+    return q.content.trim().length > 0 && q.points > 0 && q.options.length === 0 &&
+      q.correctOptionIds.length > 0 && q.correctOptionIds.every((answer) => answer.trim().length > 0);
+  }
   const ids = new Set(q.options.map((o) => o.id));
   return (
     q.content.trim().length > 0 &&

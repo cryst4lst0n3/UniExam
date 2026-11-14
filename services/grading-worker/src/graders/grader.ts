@@ -3,6 +3,7 @@ export interface GradableQuestion {
   type: string;
   /** Điểm tối đa của câu theo barem */
   points: number;
+  /** Mã lựa chọn hoặc các đáp án văn bản được chấp nhận, tùy type. */
   correctOptionIds: string[];
 }
 

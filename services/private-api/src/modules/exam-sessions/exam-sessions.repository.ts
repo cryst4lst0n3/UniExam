@@ -8,6 +8,7 @@ export interface ExamForSession {
   subject: string;
   status: ExamStatus;
   paperId: string | null;
+  publishAt: Date | null;
   startTime: Date;
   endTime: Date;
   durationMinutes: number;
@@ -15,7 +16,7 @@ export interface ExamForSession {
 
 export function findExam(examId: string): Promise<ExamForSession | null> {
   return queryOne<ExamForSession>(
-    `SELECT id, title, subject, status, paper_id AS "paperId", start_time AS "startTime", end_time AS "endTime",
+    `SELECT id, title, subject, status, paper_id AS "paperId", publish_at AS "publishAt", start_time AS "startTime", end_time AS "endTime",
             duration_minutes AS "durationMinutes"
      FROM exams WHERE id = $1`,
     [examId]
@@ -53,7 +54,8 @@ export async function createSession(examId: string, studentId: string, expiresAt
  */
 export function listQuestionsForStudent(paperId: string): Promise<SessionQuestionDto[]> {
   return query<SessionQuestionDto>(
-    `SELECT id, position, content, options, points, cardinality(correct_option_ids) > 1 AS "allowMultiple"
+    `SELECT id, type, position, content, options, points,
+            type = 'multiple_choice' AND cardinality(correct_option_ids) > 1 AS "allowMultiple"
      FROM exam_paper_questions WHERE paper_id = $1 ORDER BY position`,
     [paperId]
   );

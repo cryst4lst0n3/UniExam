@@ -25,6 +25,7 @@ export interface TeacherExam {
   description: string;
   format: string;
   paperId: string | null;
+  publishAt: string | null;
   startTime: string;
   endTime: string;
   durationMinutes: number;
@@ -47,6 +48,7 @@ export interface ExamInput {
   subject: string;
   description: string;
   paperId: string | null;
+  publishAt: string | null;
   startTime: string;
   endTime: string;
   durationMinutes: number;
@@ -71,6 +73,7 @@ export interface PaperListItem {
 
 export interface PaperQuestion {
   id: string;
+  type: string;
   position: number;
   content: string;
   options: Array<{ id: string; text: string }>;

@@ -14,6 +14,12 @@ describe('saveAnswerBody', () => {
     expect(saveAnswerBody.safeParse({}).success).toBe(false);
     expect(saveAnswerBody.safeParse({ selectedOptionIds: 'A' }).success).toBe(false);
   });
+
+  it('cho phép đáp án văn bản tối đa 500 ký tự', () => {
+    expect(saveAnswerBody.safeParse({ selectedOptionIds: ['Một câu trả lời điền vào chỗ trống'] }).success).toBe(true);
+    expect(saveAnswerBody.safeParse({ selectedOptionIds: ['a'.repeat(500)] }).success).toBe(true);
+    expect(saveAnswerBody.safeParse({ selectedOptionIds: ['a'.repeat(501)] }).success).toBe(false);
+  });
 });
 
 describe('resultBody', () => {

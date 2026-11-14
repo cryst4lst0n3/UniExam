@@ -10,6 +10,7 @@ function input(overrides: Partial<ExamValidationInput['exam']> = {}, rest: Parti
       title: 'Giữa kỳ',
       subject: 'Toán',
       paperId: 'p1',
+      publishAt: null,
       startTime: at(60),
       endTime: at(180),
       durationMinutes: 60,
@@ -73,5 +74,16 @@ describe('validateExam', () => {
   it('gom nhiều lỗi cùng lúc', () => {
     const f = fields(input({ title: ' ', subject: '' }, { audienceCount: 0 }));
     expect(f).toEqual(expect.arrayContaining(['title', 'subject', 'audience']));
+  });
+
+  it('công bố trước hoặc đúng giờ bắt đầu thì hợp lệ', () => {
+    expect(validateExam(input({ publishAt: at(30) }))).toEqual([]);
+    expect(validateExam(input({ publishAt: at(60) }))).toEqual([]);
+  });
+
+  it('từ chối giờ công bố đã qua hoặc sau giờ bắt đầu', () => {
+    expect(fields(input({ publishAt: at(-1) }))).toContain('publishAt');
+    expect(fields(input({ publishAt: at(0) }))).toContain('publishAt');
+    expect(fields(input({ publishAt: at(61) }))).toContain('publishAt');
   });
 });

@@ -42,9 +42,9 @@ export function findById(id: string): Promise<ExamRow | null> {
 export async function insert(ownerId: string, b: CreateExamBody): Promise<ExamRow> {
   const row = await queryOne<ExamRow>(
     `INSERT INTO exams (owner_id, title, subject, description, format, paper_id, start_time, end_time,
-                        duration_minutes, question_count)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${EXAM_COLUMNS}`,
-    [ownerId, b.title, b.subject, b.description, b.format, b.paperId ?? null, b.startTime, b.endTime, b.durationMinutes, b.questionCount]
+                        duration_minutes, question_count, publish_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${EXAM_COLUMNS}`,
+    [ownerId, b.title, b.subject, b.description, b.format, b.paperId ?? null, b.startTime, b.endTime, b.durationMinutes, b.questionCount, b.publishAt]
   );
   return row!;
 }
@@ -55,6 +55,7 @@ const UPDATABLE: Record<keyof UpdateExamBody, string> = {
   description: 'description',
   format: 'format',
   paperId: 'paper_id',
+  publishAt: 'publish_at',
   startTime: 'start_time',
   endTime: 'end_time',
   durationMinutes: 'duration_minutes',
@@ -100,7 +101,9 @@ export async function paperStats(paperId: string): Promise<PaperStats | null> {
   const row = await queryOne<PaperStats>(
     `SELECT count(*)::int AS "questionCount",
             count(*) FILTER (WHERE points <= 0 OR cardinality(correct_option_ids) = 0
-                             OR NOT (correct_option_ids <@ ARRAY(SELECT o->>'id' FROM jsonb_array_elements(options) o)))::int AS "incompleteCount"
+                             OR (type = 'multiple_choice' AND NOT (correct_option_ids <@ ARRAY(SELECT o->>'id' FROM jsonb_array_elements(options) o)))
+                             OR (type = 'fill_blank' AND (jsonb_array_length(options) <> 0
+                                 OR EXISTS (SELECT 1 FROM unnest(correct_option_ids) AS accepted(answer) WHERE length(btrim(accepted.answer)) = 0))))::int AS "incompleteCount"
      FROM exam_paper_questions WHERE paper_id = $1`,
     [paperId]
   );

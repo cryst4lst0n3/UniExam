@@ -90,4 +90,14 @@ describe('buildReview', () => {
     expect(r.result).toBeNull();
     expect(r.questions[0].correct).toBeNull();
   });
+
+  it('ẩn đáp án điền khuyết khi chưa công bố và trả lại đúng loại câu hỏi', () => {
+    const blank: PaperQuestionRow = { ...questions[0], type: 'fill_blank', options: [], correctOptionIds: ['Hà Nội', 'Thủ đô Hà Nội'] };
+    const submission = { ...header, answersSnapshot: [{ questionId: blank.id, selectedOptionIds: ['Một đáp án sai'] }] };
+    const hidden = buildReview(submission, [blank], false);
+    expect(hidden.questions[0]).toMatchObject({ type: 'fill_blank', options: [], selectedOptionIds: ['Một đáp án sai'] });
+    expect(JSON.stringify(hidden)).not.toContain('Hà Nội');
+    expect(hidden.questions[0]).not.toHaveProperty('correctOptionIds');
+    expect(buildReview(submission, [blank], true).questions[0].correctOptionIds).toEqual(blank.correctOptionIds);
+  });
 });

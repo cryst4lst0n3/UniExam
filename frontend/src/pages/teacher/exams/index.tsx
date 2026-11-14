@@ -83,6 +83,7 @@ export default function ExamsPage() {
                   <tr>
                     <th>Kỳ thi</th>
                     <th>Môn học</th>
+                    <th>Công bố cho sinh viên</th>
                     <th>Bắt đầu</th>
                     <th>Kết thúc</th>
                     <th>SV</th>
@@ -95,11 +96,13 @@ export default function ExamsPage() {
                     <tr key={e.id}>
                       <td>{e.title}</td>
                       <td>{e.subject}</td>
+                      <td>{e.publishAt ? formatDateTime(e.publishAt) : 'Khi phát hành'}</td>
                       <td>{formatDateTime(e.startTime)}</td>
                       <td>{formatDateTime(e.endTime)}</td>
                       <td>{e.audienceCount ?? 0}</td>
                       <td>
                         <Badge tone={TONE[e.status]}>{examStatusLabel[e.status]}</Badge>
+                        {e.status === 'published' && e.publishAt && Date.parse(e.publishAt) > Date.now() && <div className="muted small">Đã hẹn giờ công bố</div>}
                       </td>
                       <td className="actions">
                         <Button small disabled={opening} onClick={() => open(e)}>

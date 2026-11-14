@@ -20,14 +20,13 @@ export function lockSessionShared(sessionId: string, db: Queryable): Promise<Loc
   );
 }
 
-export async function optionIdsOf(examId: string, questionId: string, db: Queryable): Promise<string[] | null> {
-  const row = await queryOne<{ options: Array<{ id: string }> }>(
-    `SELECT q.options FROM exam_paper_questions q JOIN exams e ON e.paper_id = q.paper_id
+export function questionForAnswer(examId: string, questionId: string, db: Queryable) {
+  return queryOne<{ type: string; options: Array<{ id: string }> }>(
+    `SELECT q.type, q.options FROM exam_paper_questions q JOIN exams e ON e.paper_id = q.paper_id
      WHERE e.id = $1 AND q.id = $2`,
     [examId, questionId],
     db
   );
-  return row ? row.options.map((o) => o.id) : null;
 }
 
 export async function upsertAnswer(

@@ -15,6 +15,7 @@ export interface QuestionRow {
   type: QuestionType;
   content: string;
   options: QuestionOption[];
+  /** Mã lựa chọn cho trắc nghiệm; các đáp án văn bản được chấp nhận cho fill_blank. */
   correctOptionIds: string[];
   points: number;
   createdAt: Date;

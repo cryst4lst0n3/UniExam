@@ -61,9 +61,38 @@ describe('questionBody (UC02A)', () => {
 });
 
 describe('isQuestionComplete', () => {
-  const q = { content: 'x', options: [{ id: 'A', text: 'a' }], correctOptionIds: ['A'], points: 1 };
+  const q = { type: 'multiple_choice' as const, content: 'x', options: [{ id: 'A', text: 'a' }], correctOptionIds: ['A'], points: 1 };
   it('đủ đáp án và điểm', () => expect(isQuestionComplete(q)).toBe(true));
   it('thiếu đáp án', () => expect(isQuestionComplete({ ...q, correctOptionIds: [] })).toBe(false));
   it('đáp án ngoài lựa chọn', () => expect(isQuestionComplete({ ...q, correctOptionIds: ['Z'] })).toBe(false));
   it('điểm bằng 0', () => expect(isQuestionComplete({ ...q, points: 0 })).toBe(false));
+  it('câu điền khuyết không cần lựa chọn nhưng phải có đáp án văn bản', () => {
+    const blank = { ...q, type: 'fill_blank' as const, options: [], correctOptionIds: ['Hà Nội'] };
+    expect(isQuestionComplete(blank)).toBe(true);
+    expect(isQuestionComplete({ ...blank, correctOptionIds: [' '] })).toBe(false);
+    expect(isQuestionComplete({ ...blank, correctOptionIds: [] })).toBe(false);
+  });
+});
+
+describe('questionBody: điền vào chỗ trống', () => {
+  const blank = { ...valid, type: 'fill_blank', options: [], correctOptionIds: ['Hà Nội', 'Thành phố Hà Nội'] };
+
+  it('cho phép đáp án văn bản và không có lựa chọn', () => {
+    expect(issues(blank)).toEqual([]);
+    expect(questionBody.parse({ ...blank, options: undefined }).options).toEqual([]);
+  });
+
+  it('từ chối đáp án rỗng, quá dài hoặc quá nhiều', () => {
+    for (const answers of [[], ['  '], ['a'.repeat(501)], Array.from({ length: 9 }, (_, i) => String(i))]) {
+      expect(issues({ ...blank, correctOptionIds: answers }).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('từ chối đáp án trùng sau khi chuẩn hóa', () => {
+    expect(issues({ ...blank, correctOptionIds: ['Hà Nội', ' HÀ   NỘI '] })).toContain('Đáp án được chấp nhận bị lặp');
+  });
+
+  it('không cho gửi lựa chọn kèm theo câu điền khuyết', () => {
+    expect(issues({ ...blank, options: valid.options })).toContain('Câu điền vào chỗ trống không có lựa chọn');
+  });
 });

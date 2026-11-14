@@ -18,14 +18,20 @@ export async function save(user: AuthUser, sessionId: string, questionId: string
     }
     if (session.expired) return { expired: true as const };
 
-    const validIds = await repo.optionIdsOf(session.examId, questionId, tx);
-    if (!validIds) throw notFound('Câu hỏi không thuộc đề thi của bạn');
+    const question = await repo.questionForAnswer(session.examId, questionId, tx);
+    if (!question) throw notFound('Câu hỏi không thuộc đề thi của bạn');
 
     let selected: string[] | null = null;
     if (body.selectedOptionIds !== undefined) {
-      selected = [...new Set(body.selectedOptionIds)];
-      if (selected.some((id) => !validIds.includes(id))) {
-        throw unprocessable('Lựa chọn không hợp lệ cho câu hỏi này');
+      if (question.type === 'fill_blank') {
+        if (body.selectedOptionIds.length > 1) throw unprocessable('Chỉ nhập một câu trả lời cho chỗ trống');
+        selected = body.selectedOptionIds.filter((answer) => answer.trim().length > 0);
+      } else {
+        selected = [...new Set(body.selectedOptionIds)];
+        const validIds = question.options.map((o) => o.id);
+        if (selected.some((id) => !validIds.includes(id))) {
+          throw unprocessable('Lựa chọn không hợp lệ cho câu hỏi này');
+        }
       }
     }
     const saved = await repo.upsertAnswer(sessionId, questionId, selected, body.flagged ?? null, tx);

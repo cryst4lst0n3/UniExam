@@ -8,6 +8,7 @@ const row: StudentExamRow = {
   subject: 'Toán',
   description: 'mô tả',
   format: 'Trắc nghiệm trực tuyến',
+  publishAt: null,
   startTime: new Date('2026-06-01T08:00:00Z'),
   endTime: new Date('2026-06-01T10:00:00Z'),
   durationMinutes: 60,

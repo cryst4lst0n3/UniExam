@@ -13,6 +13,7 @@ const base = z.object({
   description: z.string().trim().max(2000).default(''),
   format: z.string().trim().min(1).max(100).default('Trắc nghiệm trực tuyến'),
   paperId: z.string().uuid().nullable().optional(),
+  publishAt: dateTime.nullable().default(null),
   startTime: dateTime,
   endTime: dateTime,
   durationMinutes: z.coerce.number().int().min(1, 'Thời lượng tối thiểu 1 phút').max(600, 'Thời lượng tối đa 600 phút'),
@@ -23,6 +24,9 @@ const base = z.object({
 export const createExamBody = base.refine((b) => b.endTime > b.startTime, {
   path: ['endTime'],
   message: 'Thời gian kết thúc phải sau thời gian bắt đầu'
+}).refine((b) => b.publishAt === null || b.publishAt <= b.startTime, {
+  path: ['publishAt'],
+  message: 'Giờ công bố phải trước hoặc bằng giờ bắt đầu làm bài'
 });
 export type CreateExamBody = z.infer<typeof createExamBody>;
 
@@ -34,6 +38,7 @@ export const updateExamBody = z
     description: z.string().trim().max(2000),
     format: base.shape.format,
     paperId: base.shape.paperId,
+    publishAt: dateTime.nullable(),
     startTime: dateTime,
     endTime: dateTime,
     durationMinutes: base.shape.durationMinutes,

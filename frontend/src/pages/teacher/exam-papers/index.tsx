@@ -43,7 +43,7 @@ export default function ExamPapersPage() {
         {list.loading && !list.data ? (
           <Spinner />
         ) : list.data && list.data.items.length === 0 ? (
-          <div className="muted">Chưa có đề thi nào. Bấm "Tạo đề thi" để chọn câu hỏi từ ngân hàng.</div>
+          <div className="muted">Chưa có đề thi nào. Bấm "Tạo đề thi" để tự nhập câu hỏi hoặc chọn từ ngân hàng.</div>
         ) : (
           <div className="table-wrap">
             <table>
@@ -133,7 +133,9 @@ function PaperView({ id, onClose }: { id: string; onClose: () => void }) {
                     {formatScore(q.points)} điểm · {difficultyLabel[q.difficulty]}
                   </span>
                 </div>
-                {q.options.map((o, i) => (
+                {q.type === 'fill_blank' ? (
+                  <div className="review-opt correct">Đáp án được chấp nhận: {q.correctOptionIds.join(' / ')}</div>
+                ) : q.options.map((o, i) => (
                   <div key={o.id} className={`review-opt ${q.correctOptionIds.includes(o.id) ? 'correct' : ''}`}>
                     <strong>{optionLetter(i)}.</strong> {o.text}
                   </div>

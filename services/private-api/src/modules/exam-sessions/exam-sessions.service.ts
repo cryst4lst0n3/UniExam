@@ -21,7 +21,7 @@ const sessionDto = (s: ExamSessionRow) => ({
 export async function start(user: AuthUser, examId: string) {
   const exam = await repo.findExam(examId);
   // Không phân biệt "không tồn tại" và "không thuộc đối tượng dự thi".
-  if (!exam || exam.status === 'draft' || !(await repo.isInAudience(examId, user.id))) {
+  if (!exam || exam.status === 'draft' || (exam.publishAt && exam.publishAt > new Date()) || !(await repo.isInAudience(examId, user.id))) {
     throw notFound('Không tìm thấy kỳ thi hoặc bạn không thuộc đối tượng dự thi');
   }
 

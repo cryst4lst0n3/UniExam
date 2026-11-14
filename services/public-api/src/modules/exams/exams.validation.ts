@@ -8,6 +8,7 @@ export interface ExamValidationInput {
     title: string;
     subject: string;
     paperId: string | null;
+    publishAt: Date | null;
     startTime: Date;
     endTime: Date;
     durationMinutes: number;
@@ -41,6 +42,10 @@ export function validateExam({ exam, paper, audienceCount, now }: ExamValidation
   }
 
   if (exam.startTime.getTime() <= now.getTime()) add('startTime', 'Thời gian bắt đầu phải nằm trong tương lai');
+  if (exam.publishAt) {
+    if (exam.publishAt <= now) add('publishAt', 'Giờ công bố đã qua. Chọn giờ mới hoặc công bố ngay khi phát hành.');
+    if (exam.publishAt > exam.startTime) add('publishAt', 'Giờ công bố phải trước hoặc bằng giờ bắt đầu làm bài');
+  }
   if (exam.endTime.getTime() <= exam.startTime.getTime()) {
     add('endTime', 'Thời gian kết thúc phải sau thời gian bắt đầu');
   } else {

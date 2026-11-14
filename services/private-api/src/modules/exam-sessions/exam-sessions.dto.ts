@@ -7,6 +7,7 @@ export const startSessionBody = z.object({
 /** Câu hỏi gửi cho sinh viên: cố ý không có correctOptionIds. */
 export interface SessionQuestionDto {
   id: string;
+  type: string;
   position: number;
   content: string;
   options: Array<{ id: string; text: string }>;

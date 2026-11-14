@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DIFFICULTIES, type Difficulty } from '@uniexam/contracts';
+import { DIFFICULTIES, MAX_ACCEPTED_ANSWERS, MAX_TEXT_ANSWER_LENGTH, normalizeTextAnswer, type Difficulty, type QuestionType } from '@uniexam/contracts';
 import type { Question, QuestionFilters, QuestionInput } from '../../entities/question/types';
 import { difficultyLabel, optionLetter } from '../../shared/lib';
 import { Button, ErrorAlert, Field } from '../../shared/ui';
@@ -12,37 +12,51 @@ interface DraftOption {
 const MAX_OPTIONS = 8;
 
 /** Kiểm tra giống phía server (UC02A): có nội dung, có đáp án đúng, điểm lớn hơn 0. */
-export function validateQuestionForm(f: { subject: string; content: string; options: DraftOption[]; points: number }): Record<string, string> {
+export function validateQuestionForm(f: { subject: string; content: string; options: DraftOption[]; points: number; type?: QuestionType; acceptedAnswers?: string[] }): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!f.subject.trim()) errors.subject = 'Nhập môn học';
   if (!f.content.trim()) errors.content = 'Nhập nội dung câu hỏi';
-  if (f.options.length < 2) errors.options = 'Cần ít nhất 2 lựa chọn';
-  else if (f.options.some((o) => !o.text.trim())) errors.options = 'Nội dung các lựa chọn không được để trống';
-  else if (!f.options.some((o) => o.correct)) errors.options = 'Chọn ít nhất một đáp án đúng';
-  if (!(f.points > 0)) errors.points = 'Điểm phải lớn hơn 0';
+  if (f.type === 'fill_blank') {
+    const answers = f.acceptedAnswers ?? [];
+    if (!answers.length || answers.some((answer) => !answer.trim())) errors.acceptedAnswers = 'Nhập ít nhất một đáp án được chấp nhận';
+    else if (answers.length > MAX_ACCEPTED_ANSWERS) errors.acceptedAnswers = `Tối đa ${MAX_ACCEPTED_ANSWERS} đáp án được chấp nhận`;
+    else if (answers.some((answer) => answer.length > MAX_TEXT_ANSWER_LENGTH)) errors.acceptedAnswers = `Mỗi đáp án tối đa ${MAX_TEXT_ANSWER_LENGTH} ký tự`;
+    else if (new Set(answers.map(normalizeTextAnswer)).size !== answers.length) errors.acceptedAnswers = 'Đáp án được chấp nhận bị lặp';
+  } else {
+    if (f.options.length < 2) errors.options = 'Cần ít nhất 2 lựa chọn';
+    else if (f.options.some((o) => !o.text.trim())) errors.options = 'Nội dung các lựa chọn không được để trống';
+    else if (!f.options.some((o) => o.correct)) errors.options = 'Chọn ít nhất một đáp án đúng';
+  }
+  if (!(f.points > 0) || f.points > 100) errors.points = 'Điểm phải lớn hơn 0 và không quá 100';
   return errors;
 }
 
-/** UC02A: biểu mẫu thêm/sửa câu hỏi trắc nghiệm kèm đáp án đúng và barem điểm. */
+/** UC02A: biểu mẫu thêm/sửa câu trắc nghiệm hoặc điền vào chỗ trống. */
 export function QuestionForm({
   initial,
+  defaultSubject = '',
   filters,
   onSave,
-  onCancel
+  onCancel,
+  saveLabel = 'Lưu'
 }: {
   initial?: Question;
+  defaultSubject?: string;
   filters?: QuestionFilters;
   onSave: (input: QuestionInput) => Promise<void>;
   onCancel: () => void;
+  saveLabel?: string;
 }) {
-  const [subject, setSubject] = useState(initial?.subject ?? '');
+  const [subject, setSubject] = useState(initial?.subject ?? defaultSubject);
   const [chapter, setChapter] = useState(initial?.chapter ?? '');
   const [topic, setTopic] = useState(initial?.topic ?? '');
   const [difficulty, setDifficulty] = useState<Difficulty>(initial?.difficulty ?? 'medium');
+  const [type, setType] = useState<QuestionType>(initial?.type ?? 'multiple_choice');
+  const [acceptedAnswersText, setAcceptedAnswersText] = useState(initial?.type === 'fill_blank' ? initial.correctOptionIds.join('\n') : '');
   const [content, setContent] = useState(initial?.content ?? '');
   const [points, setPoints] = useState<number>(initial?.points ?? 1);
   const [options, setOptions] = useState<DraftOption[]>(
-    initial
+    initial?.type === 'multiple_choice'
       ? initial.options.map((o) => ({ text: o.text, correct: initial.correctOptionIds.includes(o.id) }))
       : [
           { text: '', correct: false },
@@ -59,7 +73,8 @@ export function QuestionForm({
     setOptions((prev) => prev.map((o, idx) => (idx === i ? { ...o, ...patch } : o)));
 
   const submit = async () => {
-    const found = validateQuestionForm({ subject, content, options, points });
+    const acceptedAnswers = acceptedAnswersText.split(/\r?\n/).map((answer) => answer.trim()).filter(Boolean);
+    const found = validateQuestionForm({ subject, content, options, points, type, acceptedAnswers });
     setErrors(found);
     if (Object.keys(found).length) return;
     setBusy(true);
@@ -70,12 +85,12 @@ export function QuestionForm({
         chapter: chapter.trim(),
         topic: topic.trim(),
         difficulty,
-        type: 'multiple_choice',
+        type,
         content: content.trim(),
         points,
         // Mã lựa chọn theo thứ tự A, B, C... để đồng nhất với bảng đáp án.
-        options: options.map((o, i) => ({ id: optionLetter(i), text: o.text.trim() })),
-        correctOptionIds: options.flatMap((o, i) => (o.correct ? [optionLetter(i)] : []))
+        options: type === 'fill_blank' ? [] : options.map((o, i) => ({ id: optionLetter(i), text: o.text.trim() })),
+        correctOptionIds: type === 'fill_blank' ? acceptedAnswers : options.flatMap((o, i) => (o.correct ? [optionLetter(i)] : []))
       });
     } catch (err) {
       setServerError(err);
@@ -109,19 +124,28 @@ export function QuestionForm({
           </select>
         </Field>
         <Field label="Loại câu">
-          <select value="multiple_choice" disabled>
+          <select value={type} onChange={(e) => { setType(e.target.value as QuestionType); setErrors({}); }}>
             <option value="multiple_choice">Trắc nghiệm</option>
+            <option value="fill_blank">Điền vào chỗ trống</option>
           </select>
         </Field>
         <Field label="Số điểm (barem)" error={errors.points}>
-          <input type="number" min="0" step="0.25" value={points} onChange={(e) => setPoints(Number(e.target.value))} />
+          <input type="number" min="0" max="100" step="0.25" value={points} onChange={(e) => setPoints(Number(e.target.value))} />
         </Field>
         <Field label="Nội dung câu hỏi" error={errors.content} className="full">
-          <textarea value={content} onChange={(e) => setContent(e.target.value)} />
+          <textarea maxLength={5000} placeholder={type === 'fill_blank' ? 'Ví dụ: Thủ đô của Việt Nam là ___.' : undefined} value={content} onChange={(e) => setContent(e.target.value)} />
         </Field>
       </div>
 
-      <div>
+      {type === 'fill_blank' ? (
+        <Field label="Đáp án được chấp nhận (mỗi dòng một đáp án)" error={errors.acceptedAnswers}>
+          <textarea value={acceptedAnswersText} onChange={(e) => setAcceptedAnswersText(e.target.value)} placeholder="Hà Nội" />
+          <span className="muted small">
+            Mỗi câu có một ô trả lời. Tối đa {MAX_ACCEPTED_ANSWERS} đáp án, mỗi đáp án tối đa {MAX_TEXT_ANSWER_LENGTH} ký tự.
+            Không phân biệt chữ hoa/thường và khoảng trắng thừa; có phân biệt dấu tiếng Việt.
+          </span>
+        </Field>
+      ) : <div>
         <div className="row between" style={{ marginBottom: 8 }}>
           <strong>Các lựa chọn</strong>
           <span className="muted small">Tích vào ô "Đúng" để đánh dấu đáp án đúng (có thể chọn nhiều)</span>
@@ -147,14 +171,14 @@ export function QuestionForm({
             + Thêm lựa chọn
           </Button>
         </div>
-      </div>
+      </div>}
 
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <Button onClick={onCancel} disabled={busy}>
           Hủy
         </Button>
         <Button variant="primary" onClick={submit} disabled={busy}>
-          {busy ? 'Đang lưu...' : 'Lưu'}
+          {busy ? 'Đang lưu...' : saveLabel}
         </Button>
       </div>
     </div>

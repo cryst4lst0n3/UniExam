@@ -17,7 +17,7 @@ export function QuestionPalette({
       <div className="palette">
         {questions.map((q, i) => {
           const a = answerOf(q.id);
-          const cls = [a.selectedOptionIds.length ? 'answered' : '', a.flagged ? 'flagged' : '', i === current ? 'current' : '']
+          const cls = [a.selectedOptionIds.some((value) => value.trim()) ? 'answered' : '', a.flagged ? 'flagged' : '', i === current ? 'current' : '']
             .filter(Boolean)
             .join(' ');
           return (

@@ -33,4 +33,17 @@ describe('validateQuestionForm', () => {
     expect(validateQuestionForm({ ...ok, points: 0 }).points).toBeDefined();
     expect(validateQuestionForm({ ...ok, points: Number.NaN }).points).toBeDefined();
   });
+
+  it('điền khuyết dùng đáp án văn bản thay cho lựa chọn', () => {
+    expect(validateQuestionForm({ ...ok, type: 'fill_blank', options: [], acceptedAnswers: ['Hà Nội'] })).toEqual({});
+    expect(validateQuestionForm({ ...ok, type: 'fill_blank', acceptedAnswers: [] }).acceptedAnswers).toBeDefined();
+    expect(validateQuestionForm({ ...ok, type: 'fill_blank', acceptedAnswers: [' '] }).acceptedAnswers).toBeDefined();
+  });
+
+  it('kiểm tra giới hạn và trùng lặp đáp án được chấp nhận', () => {
+    const blank = { ...ok, type: 'fill_blank' as const };
+    for (const acceptedAnswers of [['a'.repeat(501)], Array.from({ length: 9 }, (_, i) => String(i)), ['Hà Nội', 'HÀ   NỘI']]) {
+      expect(validateQuestionForm({ ...blank, acceptedAnswers }).acceptedAnswers).toBeDefined();
+    }
+  });
 });

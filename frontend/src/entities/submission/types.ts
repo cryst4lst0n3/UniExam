@@ -12,6 +12,7 @@ export interface SessionInfo {
 
 export interface SessionQuestion {
   id: string;
+  type: string;
   position: number;
   content: string;
   options: Array<{ id: string; text: string }>;
@@ -20,6 +21,7 @@ export interface SessionQuestion {
 }
 
 export interface SavedAnswer {
+  /** Với fill_blank: [] khi bỏ trống, hoặc [câu trả lời]. */
   selectedOptionIds: string[];
   flagged: boolean;
 }
@@ -54,6 +56,7 @@ export interface StudentResultItem {
 
 export interface ReviewedQuestion {
   id: string;
+  type: string;
   position: number;
   content: string;
   options: Array<{ id: string; text: string }>;

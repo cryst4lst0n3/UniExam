@@ -16,7 +16,16 @@ export function ReviewList({ review }: { review: SubmissionReview }) {
               {formatScore(q.points)} điểm
             </span>
           </div>
-          {q.options.map((o, i) => {
+          {q.type === 'fill_blank' ? (
+            <div>
+              {q.selectedOptionIds.length > 0 && (
+                <div className={`review-opt ${q.correct === true ? 'correct' : q.correct === false ? 'wrong' : ''}`}>
+                  Câu trả lời: {q.selectedOptionIds[0]}
+                </div>
+              )}
+              {q.correctOptionIds && <div className="review-opt correct">Đáp án được chấp nhận: {q.correctOptionIds.join(' / ')}</div>}
+            </div>
+          ) : q.options.map((o, i) => {
             const picked = q.selectedOptionIds.includes(o.id);
             const isCorrect = q.correctOptionIds?.includes(o.id) ?? false;
             const cls = isCorrect ? 'correct' : picked ? 'wrong' : '';

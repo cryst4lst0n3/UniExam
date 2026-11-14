@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { MAX_TEXT_ANSWER_LENGTH } from '@uniexam/contracts';
 import { Link, useParams } from 'react-router-dom';
 import { CountdownTimer, FlagReview, QuestionPalette, SubmitDialog, useExamSession, type SaveStatus } from '../../../features/exam-taking';
 import { optionLetter } from '../../../shared/lib';
-import { Alert, Button, Card, ErrorAlert, Spinner } from '../../../shared/ui';
+import { Alert, Button, Card, ErrorAlert, Field, Spinner } from '../../../shared/ui';
 
 const SAVE_LABEL: Record<SaveStatus, string> = {
   idle: '',
@@ -111,11 +112,17 @@ export default function ExamRoomPage() {
               Câu {q.position}/{questions.length}
             </strong>
             <span className="muted small">
-              {q.points} điểm{q.allowMultiple ? ' · chọn nhiều đáp án' : ''}
+              {q.points} điểm{q.type === 'fill_blank' ? ' · điền vào chỗ trống' : q.allowMultiple ? ' · chọn nhiều đáp án' : ''}
             </span>
           </div>
           <div className="question-text">{q.content}</div>
-          <div role={q.allowMultiple ? 'group' : 'radiogroup'}>
+          {q.type === 'fill_blank' ? (
+            <Field label="Câu trả lời của bạn">
+              <input type="text" maxLength={MAX_TEXT_ANSWER_LENGTH} autoComplete="off" spellCheck={false}
+                value={answer.selectedOptionIds[0] ?? ''} onChange={(e) => room.fillBlank(q.id, e.target.value)}
+                placeholder="Nhập đáp án vào đây..." />
+            </Field>
+          ) : <div role={q.allowMultiple ? 'group' : 'radiogroup'}>
             {q.options.map((o, i) => {
               const selected = answer.selectedOptionIds.includes(o.id);
               return (
@@ -132,7 +139,7 @@ export default function ExamRoomPage() {
                 </label>
               );
             })}
-          </div>
+          </div>}
           <div className="row between" style={{ marginTop: 16 }}>
             <div className="row">
               <Button disabled={current === 0} onClick={() => setCurrent(current - 1)}>
@@ -145,7 +152,7 @@ export default function ExamRoomPage() {
             <div className="row">
               {answer.selectedOptionIds.length > 0 && (
                 <Button small onClick={() => room.clear(q.id)}>
-                  Bỏ chọn
+                  {q.type === 'fill_blank' ? 'Xóa câu trả lời' : 'Bỏ chọn'}
                 </Button>
               )}
               <FlagReview flagged={answer.flagged} onToggle={() => room.toggleFlag(q.id)} />

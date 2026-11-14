@@ -8,6 +8,8 @@ export interface ExamRow {
   description: string;
   format: string;
   paperId: string | null;
+  /** NULL: hiện ngay khi phát hành; có giá trị: chỉ hiện từ thời điểm này. */
+  publishAt: Date | null;
   startTime: Date;
   endTime: Date;
   durationMinutes: number;
@@ -21,7 +23,7 @@ export interface ExamRow {
 
 export const EXAM_COLUMNS = `
   id, owner_id AS "ownerId", title, subject, description, format, paper_id AS "paperId",
-  start_time AS "startTime", end_time AS "endTime", duration_minutes AS "durationMinutes",
+  publish_at AS "publishAt", start_time AS "startTime", end_time AS "endTime", duration_minutes AS "durationMinutes",
   question_count AS "questionCount", status,
   results_published AS "resultsPublished", results_published_at AS "resultsPublishedAt",
   created_at AS "createdAt", updated_at AS "updatedAt"`;

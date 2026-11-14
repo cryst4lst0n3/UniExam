@@ -50,6 +50,10 @@ export async function update(user: AuthUser, id: string, patch: UpdateExamBody) 
   const start = patch.startTime ?? exam.startTime;
   const end = patch.endTime ?? exam.endTime;
   if (end <= start) throw unprocessable('Thời gian kết thúc phải sau thời gian bắt đầu', [{ field: 'endTime', message: 'Phải sau thời gian bắt đầu' }]);
+  const publishAt = patch.publishAt === undefined ? exam.publishAt : patch.publishAt;
+  if (publishAt && publishAt > start) {
+    throw unprocessable('Giờ công bố phải trước hoặc bằng giờ bắt đầu làm bài', [{ field: 'publishAt', message: 'Phải trước hoặc bằng giờ bắt đầu làm bài' }]);
+  }
 
   const updated = await repo.update(id, patch, 'draft');
   if (!updated) throw conflict('Trạng thái kỳ thi vừa thay đổi, hãy tải lại trang', 'STATE_CHANGED');

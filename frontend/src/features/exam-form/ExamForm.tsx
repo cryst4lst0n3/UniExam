@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { paperApi, teacherExamApi } from '../../entities/exam/api';
 import type { AudienceMember, TeacherExam, ValidationIssue } from '../../entities/exam/types';
-import { formatDuration, fromLocalInput, toLocalInput, useAsync } from '../../shared/lib';
+import { formatDateTime, formatDuration, fromLocalInput, toLocalInput, useAsync } from '../../shared/lib';
 import { Alert, Button, ConfirmDialog, ErrorAlert, Field } from '../../shared/ui';
 import { parseUsernames } from './audience';
 
@@ -23,6 +23,8 @@ export function ExamForm({ exam, audience, onChanged, onClose }: Props) {
   const [subject, setSubject] = useState(exam?.subject ?? '');
   const [description, setDescription] = useState(exam?.description ?? '');
   const [paperId, setPaperId] = useState(exam?.paperId ?? '');
+  const [scheduled, setScheduled] = useState(!!exam?.publishAt);
+  const [publishAt, setPublishAt] = useState(toLocalInput(exam?.publishAt));
   const [start, setStart] = useState(toLocalInput(exam?.startTime));
   const [end, setEnd] = useState(toLocalInput(exam?.endTime));
   const [duration, setDuration] = useState(exam?.durationMinutes ?? 60);
@@ -54,11 +56,15 @@ export function ExamForm({ exam, audience, onChanged, onClose }: Props) {
     const startIso = fromLocalInput(start);
     const endIso = fromLocalInput(end);
     if (!startIso || !endIso) throw new Error('Chọn thời gian bắt đầu và kết thúc');
+    const publishIso = scheduled ? fromLocalInput(publishAt) : null;
+    if (scheduled && !publishIso) throw new Error('Chọn ngày giờ công bố cho sinh viên');
+    if (publishIso && Date.parse(publishIso) > Date.parse(startIso)) throw new Error('Giờ công bố phải trước hoặc bằng giờ bắt đầu làm bài');
     const input = {
       title: title.trim(),
       subject: subject.trim(),
       description: description.trim(),
       paperId: paperId || null,
+      publishAt: publishIso,
       startTime: startIso,
       endTime: endIso,
       durationMinutes: duration,
@@ -144,7 +150,22 @@ export function ExamForm({ exam, audience, onChanged, onClose }: Props) {
             ))}
           </select>
         </Field>
-        <Field label="Thời gian bắt đầu">
+        <Field label="Công bố cho sinh viên">
+          <select value={scheduled ? 'scheduled' : 'immediate'} onChange={(e) => setScheduled(e.target.value === 'scheduled')} disabled={readOnly}>
+            <option value="immediate">Ngay sau khi bấm Phát hành</option>
+            <option value="scheduled">Hẹn ngày giờ công bố</option>
+          </select>
+        </Field>
+        {scheduled && (
+          <Field label="Ngày giờ công bố cho sinh viên">
+            <input type="datetime-local" value={publishAt} max={start || undefined} onChange={(e) => setPublishAt(e.target.value)} disabled={readOnly} />
+          </Field>
+        )}
+        <div className="muted small full">
+          {scheduled ? 'Sinh viên chỉ nhìn thấy kỳ thi từ giờ công bố đã chọn. Bấm Hẹn giờ công bố để kích hoạt lịch.' : 'Sinh viên nhìn thấy kỳ thi ngay sau khi bạn bấm Phát hành.'}
+          {' '}Chỉ xem được câu hỏi khi bắt đầu làm bài. Thời gian tính theo múi giờ trên máy của bạn.
+        </div>
+        <Field label="Thời gian bắt đầu làm bài">
           <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} disabled={readOnly} />
         </Field>
         <Field label="Thời gian kết thúc">
@@ -182,7 +203,7 @@ export function ExamForm({ exam, audience, onChanged, onClose }: Props) {
               Kiểm tra
             </Button>
             <Button variant="primary" onClick={() => setConfirmPublish(true)} disabled={busy}>
-              Phát hành
+              {scheduled ? 'Hẹn giờ công bố' : 'Phát hành'}
             </Button>
           </>
         )}
@@ -190,12 +211,14 @@ export function ExamForm({ exam, audience, onChanged, onClose }: Props) {
 
       {confirmPublish && (
         <ConfirmDialog
-          title="Phát hành kỳ thi"
-          confirmLabel="Phát hành"
+          title={scheduled ? 'Hẹn giờ công bố kỳ thi' : 'Phát hành kỳ thi'}
+          confirmLabel={scheduled ? 'Hẹn giờ công bố' : 'Phát hành'}
           busy={busy}
           onConfirm={publish}
           onCancel={() => setConfirmPublish(false)}
-          message="Sau khi phát hành, sinh viên thuộc đối tượng dự thi sẽ nhìn thấy kỳ thi và bạn không thể chỉnh sửa nữa. Hệ thống sẽ kiểm tra lại toàn bộ trước khi phát hành."
+          message={scheduled
+            ? `Kỳ thi sẽ hiển thị cho sinh viên từ ${formatDateTime(fromLocalInput(publishAt))}. Sinh viên chỉ làm bài từ giờ bắt đầu. Sau khi xác nhận, bạn không thể chỉnh sửa kỳ thi nữa.`
+            : 'Sau khi phát hành, sinh viên thuộc đối tượng dự thi sẽ nhìn thấy kỳ thi và bạn không thể chỉnh sửa nữa. Hệ thống sẽ kiểm tra lại toàn bộ trước khi phát hành.'}
         />
       )}
     </div>

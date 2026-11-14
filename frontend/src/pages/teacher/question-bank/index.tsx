@@ -109,7 +109,10 @@ export default function QuestionBankPage() {
                 <tbody>
                   {data?.items.map((item) => (
                     <tr key={item.id}>
-                      <td style={{ maxWidth: 380 }}>{item.content.length > 120 ? `${item.content.slice(0, 120)}…` : item.content}</td>
+                      <td style={{ maxWidth: 380 }}>
+                        {item.content.length > 120 ? `${item.content.slice(0, 120)}…` : item.content}
+                        <div className="muted small">{item.type === 'fill_blank' ? 'Điền vào chỗ trống' : 'Trắc nghiệm'}</div>
+                      </td>
                       <td>{item.subject}</td>
                       <td className="small">
                         {item.chapter || '—'}

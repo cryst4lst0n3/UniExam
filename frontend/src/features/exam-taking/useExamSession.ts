@@ -77,6 +77,7 @@ export function useExamSession(sessionId: string) {
   );
 
   const clear = useCallback((questionId: string) => update(questionId, { selectedOptionIds: [] }), [update]);
+  const fillBlank = useCallback((questionId: string, text: string) => update(questionId, { selectedOptionIds: text ? [text] : [] }), [update]);
   const toggleFlag = useCallback((questionId: string) => update(questionId, { flagged: !answerOf(questionId).flagged }), [answerOf, update]);
 
   /** Lưu nốt đáp án còn chờ rồi nộp. Ném lỗi nếu chưa lưu hết để sinh viên thử lại thay vì mất đáp án. */
@@ -98,10 +99,10 @@ export function useExamSession(sessionId: string) {
 
   const counts = useMemo(() => {
     const questions = payload?.questions ?? [];
-    const answered = questions.filter((q) => (answers[q.id]?.selectedOptionIds.length ?? 0) > 0).length;
+    const answered = questions.filter((q) => answers[q.id]?.selectedOptionIds.some((value) => value.trim().length > 0)).length;
     const flagged = questions.filter((q) => answers[q.id]?.flagged).length;
     return { total: questions.length, answered, unanswered: questions.length - answered, flagged };
   }, [payload, answers]);
 
-  return { payload, loading, error, saveStatus, offsetMs, answerOf, select, clear, toggleFlag, submit, expire, counts };
+  return { payload, loading, error, saveStatus, offsetMs, answerOf, select, fillBlank, clear, toggleFlag, submit, expire, counts };
 }

@@ -17,6 +17,7 @@ export function buildReview(
   const questions: ReviewedQuestion[] = paperQuestions.map((q) => {
     const base: ReviewedQuestion = {
       id: q.id,
+      type: q.type,
       position: q.position,
       content: q.content,
       options: q.options,
