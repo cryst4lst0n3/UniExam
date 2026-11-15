@@ -6,7 +6,7 @@ import { useAuth } from '../../../shared/auth';
 import { formatDateTime, roleLabel, useAsync } from '../../../shared/lib';
 import { Alert, Badge, Button, Card, ConfirmDialog, ErrorAlert, Field, Modal, PageHeader, Pagination, Spinner } from '../../../shared/ui';
 
-type Dialog = { kind: 'view'; user: User } | { kind: 'edit'; user: User } | { kind: 'toggle'; user: User } | null;
+type Dialog = { kind: 'create' } | { kind: 'view'; user: User } | { kind: 'edit'; user: User } | { kind: 'toggle'; user: User } | null;
 
 /** UC03A: trang "Quản lý tài khoản". */
 export default function AccountsPage() {
@@ -27,7 +27,9 @@ export default function AccountsPage() {
 
   return (
     <>
-      <PageHeader title="Quản lý tài khoản" />
+      <PageHeader title="Quản lý tài khoản">
+        <Button variant="primary" onClick={() => setDialog({ kind: 'create' })}>Tạo tài khoản</Button>
+      </PageHeader>
       {notice && <Alert kind="success">{notice}</Alert>}
       <Card>
         <div className="filters">
@@ -86,12 +88,63 @@ export default function AccountsPage() {
         )}
       </Card>
 
+      {dialog?.kind === 'create' && <CreateDialog onClose={() => setDialog(null)} onSaved={() => done('Đã tạo tài khoản. Người dùng có thể đăng nhập bằng mật khẩu vừa đặt.')} />}
       {dialog?.kind === 'view' && <ViewDialog user={dialog.user} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'edit' && (
         <EditDialog user={dialog.user} isSelf={dialog.user.id === me?.id} onClose={() => setDialog(null)} onSaved={() => done('Đã cập nhật tài khoản.')} />
       )}
       {dialog?.kind === 'toggle' && <ToggleDialog user={dialog.user} onClose={() => setDialog(null)} onDone={done} />}
     </>
+  );
+}
+
+function CreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [username, setUsername] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Role>('student');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const usernameError = username && !/^[a-zA-Z0-9._-]{3,50}$/.test(username)
+    ? 'Dùng 3–50 ký tự: chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.' : undefined;
+  const passwordError = password && password.length < 8 ? 'Mật khẩu phải có ít nhất 8 ký tự.' : undefined;
+  const canSave = !!username && !usernameError && !!fullName.trim() && password.length >= 8;
+
+  const save = async () => {
+    if (!canSave) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await adminUserApi.create({ username, fullName: fullName.trim(), email: email.trim() || null, role, password });
+      onSaved();
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title="Tạo tài khoản" onClose={onClose} footer={<>
+      <Button onClick={onClose} disabled={busy}>Hủy</Button>
+      <Button variant="primary" onClick={save} disabled={busy || !canSave}>{busy ? 'Đang tạo...' : 'Tạo tài khoản'}</Button>
+    </>}>
+      <div className="stack">
+        <ErrorAlert error={error} />
+        <Field label="Tên đăng nhập / mã sinh viên" error={usernameError || undefined}>
+          <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={50} autoComplete="off" />
+          <span className="muted small">Giáo viên dùng mã này để chỉ định sinh viên vào kỳ thi.</span>
+        </Field>
+        <Field label="Họ tên"><input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={200} /></Field>
+        <Field label="Email (không bắt buộc)"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="Vai trò"><select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+          {ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}
+        </select></Field>
+        <Field label="Mật khẩu" error={passwordError || undefined}>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} maxLength={200} autoComplete="new-password" placeholder="Tối thiểu 8 ký tự" />
+        </Field>
+      </div>
+    </Modal>
   );
 }
 
@@ -138,7 +191,10 @@ function EditDialog({ user, isSelf, onClose, onSaved }: { user: User; isSelf: bo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
 
+  const passwordError = password && password.length < 8 ? 'Mật khẩu phải có ít nhất 8 ký tự.' : undefined;
+
   const save = async () => {
+    if (passwordError) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -162,7 +218,7 @@ function EditDialog({ user, isSelf, onClose, onSaved }: { user: User; isSelf: bo
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>Hủy</Button>
-          <Button variant="primary" onClick={save} disabled={busy || !fullName.trim()}>{busy ? 'Đang lưu...' : 'Lưu'}</Button>
+          <Button variant="primary" onClick={save} disabled={busy || !fullName.trim() || !!passwordError}>{busy ? 'Đang lưu...' : 'Lưu'}</Button>
         </>
       }
     >
@@ -180,8 +236,8 @@ function EditDialog({ user, isSelf, onClose, onSaved }: { user: User; isSelf: bo
           </select>
           {isSelf && <span className="muted small">Không thể tự đổi vai trò của chính mình.</span>}
         </Field>
-        <Field label="Đặt lại mật khẩu (để trống nếu không đổi)">
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="Tối thiểu 8 ký tự" />
+        <Field label="Đặt lại mật khẩu (để trống nếu không đổi)" error={passwordError || undefined}>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} maxLength={200} autoComplete="new-password" placeholder="Tối thiểu 8 ký tự" />
         </Field>
       </div>
     </Modal>

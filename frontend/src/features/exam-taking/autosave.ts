@@ -35,6 +35,7 @@ function isLocked(err: unknown): boolean {
  */
 export class Autosaver {
   private pending = new Map<string, AnswerPatch>();
+  private rejected = new Map<string, AnswerPatch>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | null = null;
   private failures = 0;
@@ -43,12 +44,13 @@ export class Autosaver {
   constructor(private readonly o: AutosaverOptions) {}
 
   get hasPending(): boolean {
-    return this.pending.size > 0;
+    return this.pending.size > 0 || this.rejected.size > 0;
   }
 
   enqueue(questionId: string, patch: AnswerPatch): void {
     if (this.locked) return;
-    this.pending.set(questionId, { ...this.pending.get(questionId), ...patch });
+    this.pending.set(questionId, { ...this.rejected.get(questionId), ...this.pending.get(questionId), ...patch });
+    this.rejected.delete(questionId);
     this.o.onStatus('saving');
     this.schedule(this.o.debounceMs ?? 300);
   }
@@ -60,12 +62,13 @@ export class Autosaver {
   async flush(): Promise<boolean> {
     clearTimeout(this.timer);
     await this.run();
-    return this.pending.size === 0;
+    return !this.hasPending;
   }
 
   dispose(): void {
     clearTimeout(this.timer);
     this.pending.clear();
+    this.rejected.clear();
     this.locked = true;
   }
 
@@ -87,15 +90,25 @@ export class Autosaver {
       this.pending.delete(questionId);
       try {
         await this.o.save(questionId, patch);
+        if (this.locked) return;
         this.failures = 0;
       } catch (err) {
+        if (this.locked) return;
         if (isLocked(err)) {
           this.locked = true;
           this.pending.clear();
+          this.rejected.clear();
           this.o.onLocked();
           return;
         }
         if (isPermanent(err)) {
+          // Không thử lại dữ liệu bị từ chối, nhưng giữ lỗi để chặn nộp bài
+          // đến khi sinh viên sửa và lưu được câu trả lời này.
+          if (this.pending.has(questionId)) {
+            this.pending.set(questionId, { ...patch, ...this.pending.get(questionId) });
+          } else {
+            this.rejected.set(questionId, patch);
+          }
           this.o.onStatus('error');
           continue;
         }
@@ -107,6 +120,6 @@ export class Autosaver {
         return;
       }
     }
-    if (!this.locked) this.o.onStatus(this.pending.size ? 'saving' : 'saved');
+    if (!this.locked) this.o.onStatus(this.rejected.size ? 'error' : this.pending.size ? 'saving' : 'saved');
   }
 }

@@ -7,12 +7,14 @@ export function PublishResults({
   examId,
   published,
   blockedReason,
+  early = false,
   onPublished
 }: {
   examId: string;
   published: boolean;
   /** Lý do chưa công bố được (kỳ thi chưa đóng, còn bài chưa chấm...). */
   blockedReason?: string;
+  early?: boolean;
   onPublished: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -48,7 +50,9 @@ export function PublishResults({
           error={error}
           onConfirm={confirm}
           onCancel={() => setOpen(false)}
-          message="Sau khi công bố, mọi sinh viên của kỳ thi này sẽ xem được điểm và đáp án. Thao tác này không thể hoàn tác."
+          message={early
+            ? 'Tất cả thí sinh đã nộp và chấm xong. Công bố ngay sẽ đóng kỳ thi trước giờ kết thúc và cho sinh viên xem điểm, đáp án. Bạn có thể hủy để công bố sau. Sau khi công bố không thể thu hồi.'
+            : 'Sau khi công bố, mọi sinh viên của kỳ thi này sẽ xem được điểm và đáp án. Bạn có thể hủy để công bố sau. Sau khi công bố không thể thu hồi.'}
         />
       )}
     </>

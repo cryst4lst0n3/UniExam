@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { studentExamApi } from '../../../entities/exam/api';
 import { sessionApi } from '../../../entities/submission/api';
@@ -15,6 +15,11 @@ export default function ExamDetailPage() {
   const now = useNow(offset);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<unknown>();
+
+  useEffect(() => {
+    const timer = setInterval(reload, 15_000);
+    return () => clearInterval(timer);
+  }, [reload]);
 
   if (loading && !data) return <Spinner />;
   if (error || !data) {

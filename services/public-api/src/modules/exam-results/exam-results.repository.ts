@@ -1,4 +1,5 @@
 import { query, queryOne, type GradingDetail, type PaperQuestionRow, type SubmittedAnswer } from '@uniexam/db';
+import type { ResultsPublicationState } from '@uniexam/contracts';
 
 export interface ExamForResults {
   id: string;
@@ -86,26 +87,37 @@ export function listResultRows(examId: string): Promise<ResultRow[]> {
   );
 }
 
-export async function countUngraded(examId: string): Promise<number> {
-  const row = await queryOne<{ n: number }>(
-    `SELECT count(*)::int AS n FROM submissions WHERE exam_id = $1 AND status <> 'graded'`,
+export async function publicationState(examId: string): Promise<ResultsPublicationState> {
+  const row = await queryOne<ResultsPublicationState>(
+    `SELECT
+       (SELECT count(*)::int FROM exam_audience WHERE exam_id = $1) AS audience,
+       (SELECT count(*)::int FROM exam_audience a
+        JOIN exam_sessions ss ON ss.exam_id = a.exam_id AND ss.student_id = a.student_id AND ss.status = 'submitted'
+        JOIN submissions sub ON sub.session_id = ss.id WHERE a.exam_id = $1) AS submitted,
+       (SELECT count(*)::int FROM exam_sessions WHERE exam_id = $1 AND status = 'in_progress') AS "openSessions",
+       (SELECT count(*)::int FROM submissions sub LEFT JOIN grading_results gr ON gr.submission_id = sub.id
+        WHERE sub.exam_id = $1 AND (sub.status <> 'graded' OR gr.id IS NULL)) AS ungraded`,
     [examId]
   );
-  return row?.n ?? 0;
-}
-
-export async function countOpenSessions(examId: string): Promise<number> {
-  const row = await queryOne<{ n: number }>(
-    `SELECT count(*)::int AS n FROM exam_sessions WHERE exam_id = $1 AND status = 'in_progress'`,
-    [examId]
-  );
-  return row?.n ?? 0;
+  return row!;
 }
 
 export async function markResultsPublished(examId: string): Promise<boolean> {
   const rows = await query(
-    `UPDATE exams SET results_published = true, results_published_at = now(), updated_at = now()
-     WHERE id = $1 AND results_published = false RETURNING id`,
+    `UPDATE exams e SET results_published = true, results_published_at = now(), updated_at = now(), status = 'closed'
+     WHERE e.id = $1 AND e.results_published = false AND e.status IN ('published', 'open', 'locked', 'closed')
+       AND NOT EXISTS (SELECT 1 FROM exam_sessions ss WHERE ss.exam_id = e.id AND ss.status = 'in_progress')
+       AND NOT EXISTS (SELECT 1 FROM submissions sub LEFT JOIN grading_results gr ON gr.submission_id = sub.id
+                       WHERE sub.exam_id = e.id AND (sub.status <> 'graded' OR gr.id IS NULL))
+       AND (e.status = 'closed' OR (
+         EXISTS (SELECT 1 FROM exam_audience a WHERE a.exam_id = e.id)
+         AND NOT EXISTS (
+           SELECT 1 FROM exam_audience a
+           LEFT JOIN exam_sessions ss ON ss.exam_id = a.exam_id AND ss.student_id = a.student_id
+           LEFT JOIN submissions sub ON sub.session_id = ss.id
+           WHERE a.exam_id = e.id AND (ss.status IS DISTINCT FROM 'submitted' OR sub.id IS NULL)
+         )
+       )) RETURNING e.id`,
     [examId]
   );
   return rows.length > 0;

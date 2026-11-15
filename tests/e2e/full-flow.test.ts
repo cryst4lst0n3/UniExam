@@ -357,10 +357,10 @@ describe('chấm bài và công bố kết quả (UC04A, UC01D, UC02D)', () => {
     expect(detail.raw).not.toMatch(/correctOptionIds/);
   });
 
-  it('chưa đóng kỳ thi thì chưa công bố được', async () => {
+  it('chưa hết giờ và còn thí sinh chưa hoàn thành thì chưa công bố được', async () => {
     const res = await pub('POST', `/teacher/exam-results/${ctx.examId}/publish`, { token: t.teacher, body: { confirm: true } });
     expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('EXAM_NOT_CLOSED');
+    expect(['EXAM_NOT_CLOSED', 'EXAM_IN_PROGRESS']).toContain(res.body.error.code);
   });
 
   it('giáo viên mở bài làm của sinh viên để kiểm tra', async () => {

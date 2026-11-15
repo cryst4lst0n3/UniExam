@@ -1,6 +1,7 @@
-import type { ExamStatus } from '@uniexam/contracts';
+import type { Difficulty, ExamStatus } from '@uniexam/contracts';
 import { publicApi } from '../../shared/api';
 import type { Page } from '../user/types';
+import type { Question } from '../question/types';
 import type { AudienceMember, ExamInput, PaperDetail, PaperListItem, StudentExam, TeacherExam, ValidationIssue } from './types';
 
 export const studentExamApi = {
@@ -21,10 +22,19 @@ export const teacherExamApi = {
   publish: (id: string) => publicApi.post<TeacherExam>(`/teacher/exams/${id}/publish`)
 };
 
+export interface PaperAutoRule {
+  chapter?: string;
+  topic?: string;
+  difficulty?: Difficulty | '';
+  count: number;
+}
+
 export const paperApi = {
   list: () => publicApi.get<{ items: PaperListItem[] }>('/teacher/papers'),
   get: (id: string) => publicApi.get<PaperDetail>(`/teacher/papers/${id}`),
   create: (input: { title: string; subject: string; description: string; questionIds: string[] }) =>
     publicApi.post<PaperDetail>('/teacher/papers', input),
+  autoPreview: (input: { subject: string; rules: PaperAutoRule[] }) =>
+    publicApi.post<{ questions: Question[]; totalPoints: number }>('/teacher/papers/auto-preview', input),
   remove: (id: string) => publicApi.delete<{ deleted: true }>(`/teacher/papers/${id}`)
 };

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { paperApi } from '../../entities/exam/api';
+import { paperApi, type PaperAutoRule } from '../../entities/exam/api';
 import { questionApi } from '../../entities/question/api';
 import type { Question, QuestionInput } from '../../entities/question/types';
 import { QuestionForm } from '../question-editor';
@@ -29,6 +29,8 @@ export function PaperBuilder({ onSaved, onCancel }: { onSaved: () => void; onCan
   const [localError, setLocalError] = useState<string>();
   const [creatingQuestion, setCreatingQuestion] = useState(false);
   const [notice, setNotice] = useState<string>();
+  const [autoOpen, setAutoOpen] = useState(false);
+  const [autoRules, setAutoRules] = useState<PaperAutoRule[]>([{ chapter: '', topic: '', difficulty: '', count: 5 }]);
 
   const filters = useAsync(() => questionApi.filters(), []);
   const bank = useAsync(() => questionApi.list({ q, subject: pickSubject, page, pageSize: 8 }), [q, pickSubject, page]);
@@ -37,6 +39,27 @@ export function PaperBuilder({ onSaved, onCancel }: { onSaved: () => void; onCan
   const toggle = (question: Question) =>
     setSelected((prev) => (prev.some((s) => s.id === question.id) ? prev.filter((s) => s.id !== question.id) : [...prev, question]));
   const total = selected.reduce((sum, s) => sum + s.points, 0);
+
+  const previewAuto = async () => {
+    setLocalError(undefined);
+    if (!subject.trim()) return setLocalError('Nhập môn học của đề để chọn câu tự động.');
+    const requested = autoRules.reduce((sum, rule) => sum + rule.count, 0);
+    if (autoRules.some((rule) => !Number.isInteger(rule.count) || rule.count < 1 || rule.count > 100) || requested > 300) {
+      return setLocalError('Mỗi điều kiện chọn 1–100 câu, tổng cộng tối đa 300 câu.');
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      const preview = await paperApi.autoPreview({ subject: subject.trim(), rules: autoRules });
+      setSelected(preview.questions);
+      setNotice(`Đã chọn ${preview.questions.length} câu không trùng theo điều kiện. Bạn có thể sắp xếp hoặc thay đổi trước khi lưu đề.`);
+      setAutoOpen(false);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const createQuestion = async (input: QuestionInput) => {
     const question = await questionApi.create(input);
@@ -103,10 +126,37 @@ export function PaperBuilder({ onSaved, onCancel }: { onSaved: () => void; onCan
 
       <div className="row between">
         <span className="muted">Tự nhập câu hỏi của bạn hoặc chọn từ ngân hàng bên dưới.</span>
+        <Button disabled={busy} onClick={() => setAutoOpen((open) => !open)}>Chọn câu tự động</Button>
         <Button variant="primary" disabled={busy} onClick={() => { setNotice(undefined); setCreatingQuestion(true); }}>
           + Nhập câu hỏi mới
         </Button>
       </div>
+
+      {autoOpen && (
+        <div className="stack" style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 16 }}>
+          <strong>Chọn câu theo điều kiện</strong>
+          <span className="muted small">Hệ thống chọn ngẫu nhiên trong môn học ở trên. Bỏ trống chương, chủ đề hoặc độ khó để lấy mọi giá trị; mỗi câu chỉ xuất hiện một lần.</span>
+          {autoRules.map((rule, index) => {
+            const change = (patch: Partial<PaperAutoRule>) => setAutoRules((rules) => rules.map((item, i) => i === index ? { ...item, ...patch } : item));
+            return <div className="form-grid" key={index}>
+              <Field label={`Điều kiện ${index + 1}: Chương`}><input value={rule.chapter ?? ''} onChange={(e) => change({ chapter: e.target.value })} list="pb-chapters" /></Field>
+              <Field label="Chủ đề"><input value={rule.topic ?? ''} onChange={(e) => change({ topic: e.target.value })} list="pb-topics" /></Field>
+              <Field label="Độ khó"><select value={rule.difficulty ?? ''} onChange={(e) => change({ difficulty: e.target.value as PaperAutoRule['difficulty'] })}>
+                <option value="">Mọi độ khó</option>
+                <option value="easy">Dễ</option><option value="medium">Trung bình</option><option value="hard">Khó</option>
+              </select></Field>
+              <Field label="Số câu"><input type="number" min={1} max={100} value={rule.count} onChange={(e) => change({ count: Number(e.target.value) })} /></Field>
+              {autoRules.length > 1 && <div className="full"><Button small onClick={() => setAutoRules((rules) => rules.filter((_, i) => i !== index))}>Bỏ điều kiện {index + 1}</Button></div>}
+            </div>;
+          })}
+          <datalist id="pb-chapters">{filters.data?.chapters.map((chapter) => <option key={chapter} value={chapter} />)}</datalist>
+          <datalist id="pb-topics">{filters.data?.topics.map((topic) => <option key={topic} value={topic} />)}</datalist>
+          <div className="row">
+            <Button disabled={busy || autoRules.length >= 20} onClick={() => setAutoRules((rules) => [...rules, { chapter: '', topic: '', difficulty: '', count: 1 }])}>+ Thêm điều kiện</Button>
+            <Button variant="primary" disabled={busy} onClick={previewAuto}>{busy ? 'Đang chọn...' : selected.length ? 'Thay các câu đã chọn theo điều kiện' : 'Chọn câu theo điều kiện'}</Button>
+          </div>
+        </div>
+      )}
 
       <div className="form-grid" style={{ alignItems: 'start' }}>
         <div>

@@ -17,8 +17,8 @@ export default function ResultsPage() {
 function ResultList() {
   const { data, error, loading, reload } = useAsync(() => studentResultApi.list(), []);
 
-  // Còn bài đang làm hoặc chờ chấm thì tự làm mới để trạng thái cập nhật mà không cần tải lại trang.
-  const waiting = data?.items.some((i) => i.status === 'in_progress' || i.status === 'pending_grading') ?? false;
+  // Theo dõi cả bài đã chấm đang chờ công bố để sinh viên tự thấy kết quả khi giáo viên công bố sớm.
+  const waiting = data?.items.some((i) => i.status !== 'published') ?? false;
   useEffect(() => {
     if (!waiting) return;
     const id = setInterval(reload, 10_000);

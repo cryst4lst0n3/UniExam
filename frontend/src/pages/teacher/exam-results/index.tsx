@@ -1,5 +1,5 @@
 import type { SubmissionStatus } from '@uniexam/contracts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { examResultApi } from '../../../entities/submission/api';
 import { ReviewList } from '../../../entities/submission/ReviewList';
@@ -72,6 +72,11 @@ function ExamPicker() {
 function ResultsOfExam({ examId }: { examId: string }) {
   const { data, error, loading, reload } = useAsync(() => examResultApi.results(examId), [examId]);
   const [viewing, setViewing] = useState<ResultRow | null>(null);
+  useEffect(() => {
+    if (data?.exam.resultsPublished) return;
+    const timer = setInterval(reload, 5000);
+    return () => clearInterval(timer);
+  }, [data?.exam.resultsPublished, reload]);
 
   if (loading && !data) return <Spinner />;
   if (error || !data) {
@@ -84,19 +89,22 @@ function ResultsOfExam({ examId }: { examId: string }) {
     );
   }
 
-  const { exam, rows, stats } = data;
-  const ungraded = stats.submitted - stats.graded;
-  const blockedReason =
-    exam.status !== 'closed' ? 'Chỉ công bố được khi kỳ thi đã đóng (hết giờ và mọi bài đã nộp)' : ungraded > 0 ? `Còn ${ungraded} bài chưa chấm xong` : undefined;
+  const { exam, rows, stats, publication } = data;
+  const { blockedReason, early } = publication;
 
   return (
     <>
       <PageHeader title={exam.title}>
         <Button onClick={reload}>Làm mới</Button>
-        <PublishResults examId={examId} published={exam.resultsPublished} blockedReason={blockedReason} onPublished={reload} />
+        <PublishResults examId={examId} published={exam.resultsPublished} blockedReason={blockedReason} early={early} onPublished={reload} />
       </PageHeader>
 
       {!exam.resultsPublished && blockedReason && <Alert kind="info">{blockedReason}.</Alert>}
+      {!exam.resultsPublished && publication.canPublish && (
+        <Alert kind="info">{early
+          ? 'Tất cả thí sinh đã nộp và chấm xong. Bạn có thể công bố ngay mà không cần chờ hết giờ thi; kỳ thi sẽ được đóng khi công bố.'
+          : 'Các bài đã chấm xong. Bạn có thể chọn công bố ngay hoặc giữ kết quả chưa công bố.'}</Alert>
+      )}
 
       <Card>
         <div className="row" style={{ gap: 28 }}>

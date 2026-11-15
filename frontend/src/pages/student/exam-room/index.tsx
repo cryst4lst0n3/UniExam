@@ -9,7 +9,7 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
   idle: '',
   saving: 'Đang lưu...',
   saved: '✓ Đã lưu',
-  error: '⚠ Chưa lưu được, đang thử lại...'
+  error: '⚠ Có đáp án chưa lưu. Kiểm tra kết nối và câu trả lời trước khi nộp.'
 };
 
 /** UC01B: làm bài; UC01C: nộp bài. */

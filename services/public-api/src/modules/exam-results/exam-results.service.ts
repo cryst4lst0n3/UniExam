@@ -1,5 +1,6 @@
 import type { AuthUser } from '@uniexam/auth';
 import { conflict, forbidden, notFound } from '@uniexam/observability';
+import { resultsPublication } from '@uniexam/contracts';
 import * as repo from './exam-results.repository';
 import { buildReview } from './review';
 
@@ -17,12 +18,13 @@ export async function listExams(user: AuthUser) {
 
 export async function examResults(user: AuthUser, examId: string) {
   const exam = await loadOwnedExam(user, examId);
-  const rows = await repo.listResultRows(examId);
-  const graded = rows.filter((r) => r.submissionStatus === 'graded' && r.score !== null);
+  const [rows, state] = await Promise.all([repo.listResultRows(examId), repo.publicationState(examId)]);
+  const graded = rows.filter((r) => r.submissionStatus === 'graded' && r.score !== null && r.maxScore !== null);
   const average = graded.length ? graded.reduce((sum, r) => sum + (r.score ?? 0), 0) / graded.length : null;
   return {
     exam,
     rows,
+    publication: resultsPublication(exam, state),
     stats: {
       audience: rows.length,
       started: rows.filter((r) => r.sessionStatus !== null).length,
@@ -43,12 +45,12 @@ export async function submissionDetail(user: AuthUser, examId: string, submissio
 
 export async function publishResults(user: AuthUser, examId: string) {
   const exam = await loadOwnedExam(user, examId);
-  if (exam.resultsPublished) throw conflict('Kết quả kỳ thi này đã được công bố', 'ALREADY_PUBLISHED');
-  if (exam.status !== 'closed') {
-    throw conflict('Chỉ công bố được khi kỳ thi đã đóng (hết giờ và mọi bài đã nộp)', 'EXAM_NOT_CLOSED');
+  const publication = resultsPublication(exam, await repo.publicationState(examId));
+  if (!publication.canPublish) throw conflict(publication.blockedReason!, publication.code);
+  if (!(await repo.markResultsPublished(examId))) {
+    const latest = await loadOwnedExam(user, examId);
+    const current = resultsPublication(latest, await repo.publicationState(examId));
+    throw conflict(current.blockedReason ?? 'Trạng thái bài thi vừa thay đổi, hãy tải lại trang', current.code ?? 'STATE_CHANGED');
   }
-  const pending = await repo.countUngraded(examId);
-  if (pending > 0) throw conflict(`Còn ${pending} bài chưa chấm xong`, 'GRADING_PENDING', { pending });
-  if (!(await repo.markResultsPublished(examId))) throw conflict('Kết quả kỳ thi này đã được công bố', 'ALREADY_PUBLISHED');
   return { published: true, publishedAt: new Date() };
 }

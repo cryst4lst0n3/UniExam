@@ -17,11 +17,31 @@ export function useExamSession(sessionId: string) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   /** serverTime - Date.now() tại lúc tải: bù lệch đồng hồ giữa máy sinh viên và server. */
   const [offsetMs, setOffsetMs] = useState(0);
+  const activeSession = useRef(sessionId);
+  activeSession.current = sessionId;
+  const mounted = useRef(false);
+  const loadGeneration = useRef(0);
+  const localEdits = useRef<Record<string, Partial<SavedAnswer>>>({});
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     const data = await sessionApi.get(sessionId);
+    // Chỉ request mới nhất của lần mount hiện tại được cập nhật giao diện.
+    // Cleanup cũng vô hiệu hóa request cũ của StrictMode dù sessionId không đổi.
+    if (!mounted.current || generation !== loadGeneration.current || activeSession.current !== sessionId) return data;
     setPayload(data);
-    setAnswers(data.answers);
+    if (data.session.status === 'in_progress') {
+      const merged = { ...data.answers };
+      // Một GET có thể chụp dữ liệu trước autosave. Giữ các trường sinh viên
+      // vừa sửa để câu trả lời/cờ xem lại không bị phản hồi chậm ghi đè.
+      for (const [questionId, patch] of Object.entries(localEdits.current)) {
+        merged[questionId] = { ...(merged[questionId] ?? EMPTY), ...patch };
+      }
+      setAnswers(merged);
+    } else {
+      localEdits.current = {};
+      setAnswers(data.answers);
+    }
     setOffsetMs(Date.parse(data.serverTime) - Date.now());
     return data;
   }, [sessionId]);
@@ -29,36 +49,49 @@ export function useExamSession(sessionId: string) {
   const loadRef = useRef(load);
   loadRef.current = load;
 
-  const saver = useMemo(
-    () =>
-      new Autosaver({
-        save: (questionId, patch) => sessionApi.saveAnswer(sessionId, questionId, patch),
-        onStatus: setSaveStatus,
-        // Server báo đã khóa: tải lại để hiển thị trạng thái đã nộp/hết giờ.
-        onLocked: () => void loadRef.current().catch(() => undefined)
-      }),
-    [sessionId]
-  );
+  const saver = useRef<Autosaver | null>(null);
+
+  useEffect(() => {
+    // Tạo bộ lưu trong effect để mỗi lần mount (kể cả StrictMode) có bộ lưu còn hoạt động.
+    const activeSaver = new Autosaver({
+      save: (questionId, patch) => sessionApi.saveAnswer(sessionId, questionId, patch),
+      onStatus: setSaveStatus,
+      // Server báo đã khóa: tải lại để hiển thị trạng thái đã nộp/hết giờ.
+      onLocked: () => void loadRef.current().catch(() => undefined)
+    });
+    saver.current = activeSaver;
+    return () => {
+      activeSaver.dispose();
+      if (saver.current === activeSaver) saver.current = null;
+    };
+  }, [sessionId]);
 
   useEffect(() => {
     let cancelled = false;
+    mounted.current = true;
+    localEdits.current = {};
     setLoading(true);
+    setPayload(undefined);
+    setAnswers({});
+    setError(undefined);
+    setSaveStatus('idle');
     load()
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e : new Error(String(e))))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
+      mounted.current = false;
+      loadGeneration.current += 1;
     };
   }, [load]);
-
-  useEffect(() => () => saver.dispose(), [saver]);
 
   const answerOf = useCallback((questionId: string): SavedAnswer => answers[questionId] ?? EMPTY, [answers]);
 
   const update = useCallback(
     (questionId: string, patch: Partial<SavedAnswer>) => {
+      localEdits.current[questionId] = { ...localEdits.current[questionId], ...patch };
       setAnswers((prev) => ({ ...prev, [questionId]: { ...(prev[questionId] ?? EMPTY), ...patch } }));
-      saver.enqueue(questionId, patch);
+      saver.current?.enqueue(questionId, patch);
     },
     [saver]
   );
@@ -82,7 +115,7 @@ export function useExamSession(sessionId: string) {
 
   /** Lưu nốt đáp án còn chờ rồi nộp. Ném lỗi nếu chưa lưu hết để sinh viên thử lại thay vì mất đáp án. */
   const submit = useCallback(async (): Promise<SubmitResult> => {
-    const saved = await saver.flush();
+    const saved = await saver.current?.flush();
     if (!saved) throw new Error('Chưa lưu được đáp án mới nhất. Hãy kiểm tra kết nối mạng rồi thử nộp lại.');
     const result = await sessionApi.submit(sessionId);
     await load();
@@ -91,8 +124,8 @@ export function useExamSession(sessionId: string) {
 
   /** Hết giờ: server tự nộp khi tải lại phiên. */
   const expire = useCallback(() => {
-    void saver
-      .flush()
+    void saver.current
+      ?.flush()
       .then(() => load())
       .catch(() => undefined);
   }, [saver, load]);

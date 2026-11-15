@@ -1,22 +1,22 @@
 .PHONY: up down logs migrate seed test
 
-# Build và chạy toàn bộ hệ thống. Giao diện: http://localhost:8080
+# Build và chạy React + Python + PostgreSQL. Giao diện: http://localhost:8081
 up:
-	docker compose up --build -d
+	docker compose up --build -d --wait
 
 down:
-	docker compose down
+	docker compose stop
 
 logs:
 	docker compose logs -f --tail=100
 
 # Migration thường chạy tự động khi public-api khởi động; lệnh này để chạy thủ công.
 migrate:
-	docker compose exec public-api node_modules/.bin/tsx scripts/migrate.ts
+	docker compose exec public-api python -m uniexam.cli init-db
 
-# Nạp tài khoản demo, ngân hàng câu hỏi, đề thi và một kỳ thi đã phát hành.
+# Nạp demo khi cần; không đặt lại mật khẩu đã tồn tại.
 seed:
-	docker compose exec public-api node_modules/.bin/tsx scripts/seed-demo.ts
+	docker compose exec public-api python -m uniexam.cli seed-demo
 
 test:
 	npm test

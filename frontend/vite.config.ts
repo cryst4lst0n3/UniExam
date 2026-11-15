@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-// Khi dev, giả lập reverse proxy của production (infra/docker/nginx.conf):
+// Khi dev, dùng cùng backend Python với bản Docker:
 //   /api       -> public-api
 //   /exam-api  -> private-api
 export default defineConfig({
@@ -10,12 +10,12 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: process.env.PUBLIC_API_URL ?? 'http://localhost:4000',
+        target: process.env.PUBLIC_API_URL ?? 'http://localhost:4100',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/api/, '')
       },
       '/exam-api': {
-        target: process.env.PRIVATE_API_URL ?? 'http://localhost:4001',
+        target: process.env.PRIVATE_API_URL ?? 'http://localhost:4101',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/exam-api/, '')
       }

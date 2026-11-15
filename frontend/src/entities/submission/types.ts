@@ -1,4 +1,4 @@
-import type { ResultDisplayStatus, SubmissionStatus } from '@uniexam/contracts';
+import type { ResultDisplayStatus, SubmissionStatus, ResultsPublication } from '@uniexam/contracts';
 
 export interface SessionInfo {
   id: string;
@@ -102,5 +102,6 @@ export interface ResultRow {
 export interface ExamResults {
   exam: { id: string; title: string; subject: string; status: string; resultsPublished: boolean; resultsPublishedAt: string | null };
   rows: ResultRow[];
+  publication: ResultsPublication;
   stats: { audience: number; started: number; submitted: number; graded: number; averageScore: number | null };
 }
