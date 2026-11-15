@@ -2,18 +2,18 @@
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-COPY contracts/package.json contracts/
-COPY packages/auth/package.json packages/auth/
-COPY packages/config/package.json packages/config/
-COPY packages/db/package.json packages/db/
-COPY packages/observability/package.json packages/observability/
-COPY services/public-api/package.json services/public-api/
-COPY services/private-api/package.json services/private-api/
-COPY services/grading-worker/package.json services/grading-worker/
+COPY backend/contracts/package.json backend/contracts/
+COPY backend/node/packages/auth/package.json backend/node/packages/auth/
+COPY backend/node/packages/config/package.json backend/node/packages/config/
+COPY database/node/package.json database/node/
+COPY backend/node/packages/observability/package.json backend/node/packages/observability/
+COPY backend/node/services/public-api/package.json backend/node/services/public-api/
+COPY backend/node/services/private-api/package.json backend/node/services/private-api/
+COPY backend/node/services/grading-worker/package.json backend/node/services/grading-worker/
 COPY frontend/package.json frontend/
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.base.json ./
-COPY contracts contracts
+COPY backend/contracts backend/contracts
 COPY frontend frontend
 RUN npm run build -w @uniexam/frontend
 

@@ -1,13 +1,12 @@
-# Build context là thư mục gốc repo; BuildKit đọc tệp này thay cho .dockerignore ở gốc
-# khi build bằng Dockerfile cùng thư mục.
-**/node_modules
-**/dist
 .git
-docs
-tests
-*.md
-.env
-.env.*
-!.env.example
+backups
+test-results
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/*.egg-info
+**/dist
+**/.env
+**/.env.local
 **/*.log
-**/.vite

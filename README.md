@@ -2,6 +2,34 @@
 
 Giao diện React dùng backend Python/FastAPI và một database PostgreSQL chung. Admin quản lý tài khoản; giáo viên soạn câu hỏi, tạo đề, hẹn giờ thi và công bố kết quả; sinh viên làm bài và xem điểm sau công bố. Hỗ trợ trắc nghiệm nhiều đáp án và điền vào chỗ trống.
 
+## Cấu trúc mã nguồn
+
+```text
+UniExam-Demo/
+├── backend/
+│   ├── uniexam/                 # FastAPI: tài khoản, câu hỏi, đề, thi, chấm, kết quả
+│   ├── contracts/               # Kiểu dữ liệu và hợp đồng API dùng chung
+│   ├── node/                    # Backend Node.js cũ và thư viện liên quan
+│   ├── scripts/                 # Khởi động và công cụ quản trị
+│   ├── Dockerfile
+│   └── compose.yaml
+├── frontend/
+│   ├── src/                     # Giao diện React
+│   ├── public/
+│   ├── Dockerfile
+│   └── nginx.conf
+├── database/
+│   ├── uniexam_database/        # Schema PostgreSQL và migration Alembic đang dùng
+│   ├── node/                    # Schema, migration, seed và thư viện DB Node cũ
+│   ├── design/                  # ERD, tài liệu thiết kế và SQL tham khảo
+│   └── pyproject.toml           # Đóng gói tài nguyên DB cho backend Python
+├── docs/                        # Tài liệu chung
+├── docker-compose.yml           # Chạy cả hệ thống
+└── package.json
+```
+
+Backend tự cài package database từ `../database`. Docker đóng gói cả hai, nên migration hoạt động khi triển khai mà không phụ thuộc đường dẫn trên máy cá nhân.
+
 ## Chạy website
 
 Mở Docker Desktop, chạy tại thư mục dự án:
@@ -19,7 +47,7 @@ Nếu Docker đã có trong PATH, có thể dùng trực tiếp:
 docker compose up --build -d --wait
 ```
 
-Cấu hình gốc đọc chung `python-backend/compose.yaml`, giữ tên project `uniexam-python` và volume `uniexam-python_python_pgdata`. Chạy từ gốc hoặc từ `python-backend` đều dùng cùng một hệ thống. Cấu hình Node.js cũ được giữ trong `docker-compose.node.yml` để tham khảo; luồng chạy mặc định đã dùng Python.
+Cấu hình gốc đọc chung `backend/compose.yaml`, giữ tên project `uniexam-python` và volume `uniexam-python_python_pgdata`. Chạy từ gốc hoặc từ `backend` đều dùng cùng một hệ thống. Cấu hình Node.js cũ được giữ trong `backend/node/compose.yaml` để tham khảo; luồng chạy mặc định đã dùng Python.
 
 | Thành phần | Địa chỉ |
 |---|---|
@@ -51,7 +79,7 @@ Trên máy mới chưa có tài khoản, tạo admin riêng:
 npm run create-admin -- quantri --name "Quản trị viên"
 ```
 
-Hoặc chạy `npm run seed` để thêm demo theo cấu hình trong `python-backend/uniexam/cli.py`. Seed không đặt lại mật khẩu đã tồn tại; không tự chạy mỗi lần khởi động.
+Hoặc chạy `npm run seed` để thêm demo theo cấu hình trong `backend/uniexam/cli.py`. Seed không đặt lại mật khẩu đã tồn tại; không tự chạy mỗi lần khởi động.
 
 ## Quy trình sử dụng
 
@@ -71,37 +99,22 @@ npm run stop
 npm start
 ```
 
-`stop` giữ dữ liệu. Đổi cổng/cấu hình bằng cách sao chép `.env.example` ở gốc thành `.env` rồi chỉnh trước khi chạy. Nên quản lý cấu hình ở gốc, tránh giữ hai file `.env` có giá trị khác nhau ở gốc và `python-backend`.
+`stop` giữ dữ liệu. Đổi cổng/cấu hình bằng cách sao chép `.env.example` ở gốc thành `.env` rồi chỉnh trước khi chạy. Nên quản lý cấu hình ở gốc, tránh giữ hai file `.env` có giá trị khác nhau ở gốc và `backend`.
 
 Dữ liệu Node cũ trên máy này đã nhập sang Python. Sau khi gộp: 7 tài khoản, 13 câu hỏi, 3 đề thi, 3 kỳ thi, 2 bài nộp và 2 kết quả chấm. Tài khoản trùng tên giữ mật khẩu bản Python. Database nguồn giữ nguyên; backup trước khi nhập nằm trong `backups/`, được bỏ qua bởi Git/Docker build.
 
-Công cụ nhập có dry-run, transaction toàn bộ, kiểm tra xung đột, giữ hash bcrypt cho tài khoản nhập mới. Đây là chuyển dữ liệu một chiều, không đồng bộ hai database sau mỗi lần sửa. Xem [hướng dẫn chuyển dữ liệu](python-backend/IMPORT-LEGACY.md).
+Công cụ nhập có dry-run, transaction toàn bộ, kiểm tra xung đột, giữ hash bcrypt cho tài khoản nhập mới. Đây là chuyển dữ liệu một chiều, không đồng bộ hai database sau mỗi lần sửa. Xem [hướng dẫn chuyển dữ liệu](backend/IMPORT-LEGACY.md).
 
-## Phát triển và kiểm thử
+## Phát triển
 
-Cần Node.js 20+, Python 3.11+ và uv để phát triển ngoài Docker. Xem [hướng dẫn backend](python-backend/README.md).
+Cần Node.js 20+, Python 3.11+ và uv khi phát triển ngoài Docker.
 
 ```powershell
 npm ci
-uv sync --project python-backend --extra dev
+uv sync --project backend
 npm run typecheck
-npm test
-$env:TEST_DATABASE_URL='postgresql://uniexam:uniexam@127.0.0.1:5433/uniexam_python'
-npm run test:backend
 ```
 
-Chạy kiểm thử website qua Nginx và worker thật, dùng tài khoản admin hiện có. Ví dụ PowerShell 7 (nhập mật khẩu ẩn):
-
-```powershell
-$env:E2E_WEB_URL='http://localhost:8081'
-$env:E2E_ADMIN_USERNAME='admin'
-$env:E2E_ADMIN_PASSWORD=Read-Host 'Mật khẩu admin' -MaskInput
-npm run test:e2e
-Remove-Item Env:E2E_ADMIN_PASSWORD
-```
-
-Trên Windows PowerShell 5, thiết lập biến môi trường bằng cách phù hợp với terminal của bạn. Không ghi mật khẩu thật vào mã nguồn.
-
-Kiểm thử PostgreSQL tạo schema riêng rồi dọn sau khi chạy. HTTP E2E tạo tài khoản có tiền tố riêng, chạy luồng tạo đề → thi → worker chấm → công bố sớm; dọn dữ liệu của lượt chạy khi có `TEST_DATABASE_URL`. Không đặt biến này thì dữ liệu HTTP E2E được giữ với tiền tố `web_`.
+Kiểm thử mới và các thay đổi kiểm thử được giữ tại máy phát triển, không nằm trong lần cập nhật này.
 
 Bản hiện tại chạy local. Khi đưa lên máy chủ thật, cần HTTPS, khóa JWT/nội bộ riêng, backup và kiểm thử tải. Chưa có refresh token, email thông báo hoặc giám sát thi bằng camera.

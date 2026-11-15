@@ -10,3 +10,15 @@ coverage/
 *.tsbuildinfo
 backups/
 test-results/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.egg-info/
+# Keep test suites local; publish application code only.
+tests/
+*.test.*
+*.spec.*
+*.test-helpers.*
+test_*.py
+conftest.py
+*vitest.config.*

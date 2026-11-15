@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vite';
 
 // Khi dev, dùng cùng backend Python với bản Docker:
 //   /api       -> public-api
@@ -20,8 +20,5 @@ export default defineConfig({
         rewrite: (p) => p.replace(/^\/exam-api/, '')
       }
     }
-  },
-  test: {
-    environment: 'node'
   }
 });

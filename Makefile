@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate seed test
+.PHONY: up down logs migrate seed
 
 # Build và chạy React + Python + PostgreSQL. Giao diện: http://localhost:8081
 up:
@@ -17,6 +17,3 @@ migrate:
 # Nạp demo khi cần; không đặt lại mật khẩu đã tồn tại.
 seed:
 	docker compose exec public-api python -m uniexam.cli seed-demo
-
-test:
-	npm test
