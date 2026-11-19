@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     mail_from: str = "UniExam <no-reply@localhost>"
     app_public_url: str = "http://localhost:5173"
     email_poll_seconds: float = Field(default=10, gt=0)
+    # Khoảng nghỉ giữa hai email; Amazon SES sandbox chỉ cho 1 email/giây nên đặt 1.1
+    email_send_interval_seconds: float = Field(default=0, ge=0, le=60)
 
     @model_validator(mode="after")
     def secure_production(self):

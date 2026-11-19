@@ -19,14 +19,14 @@ def migrate():
     command.upgrade(config, "head")
 
 
-def add_user(db, username, name, role, password):
+def add_user(db, username, name, role, password, email=None):
     existing = one(db, "SELECT id, role FROM users WHERE lower(username)=lower(:u)", u=username)
     if existing:
         if existing["role"] != role:
             raise ValueError(f"Tài khoản {username} đã tồn tại với vai trò khác; seed không tự đổi quyền")
         return existing["id"]
-    return one(db, """INSERT INTO users(username,full_name,role,password_hash)
-      VALUES (:u,:n,:r,:p) RETURNING id""", u=username, n=name, r=role, p=hash_password(password))["id"]
+    return one(db, """INSERT INTO users(username,full_name,email,role,password_hash)
+      VALUES (:u,:n,:e,:r,:p) RETURNING id""", u=username, n=name, e=email, r=role, p=hash_password(password))["id"]
 
 
 def seed_demo():
@@ -35,7 +35,7 @@ def seed_demo():
     with SessionLocal.begin() as db:
         add_user(db, "admin", "Quản trị viên", "admin", "admin")
         teacher = add_user(db, "gv01", "Giáo viên demo", "teacher", "12345")
-        students = [add_user(db, f"sv00{i}", f"Sinh viên {i}", "student", "12345") for i in (1, 2)]
+        students = [add_user(db, f"sv00{i}", f"Sinh viên {i}", "student", "12345", f"sv00{i}@example.com") for i in (1, 2)]
         existing = one(db, "SELECT id FROM exam_papers WHERE owner_id=:owner AND title='Đề demo Python'", owner=teacher)
         if not existing:
             paper = one(db, "INSERT INTO exam_papers(owner_id,title,subject) VALUES (:owner,'Đề demo Python','Tổng hợp') RETURNING id", owner=teacher)["id"]

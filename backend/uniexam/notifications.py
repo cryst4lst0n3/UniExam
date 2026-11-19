@@ -7,6 +7,7 @@ gọi send_due_batch() để gửi các dòng đã đến giờ (giờ công b�
 import logging
 import smtplib
 import ssl
+import time
 from datetime import timedelta, timezone
 from email.message import EmailMessage
 
@@ -120,6 +121,8 @@ def send_due_batch() -> int:
                 try:
                     if client is None:
                         client = smtp_connect()
+                    elif settings.email_send_interval_seconds:
+                        time.sleep(settings.email_send_interval_seconds)
                     client.send_message(build_schedule_message(row))
                 except Exception as exc:
                     attempts = row["attempts"] + 1
