@@ -15,16 +15,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "start": "node backend/scripts/uniexam.mjs start",
-    "stop": "node backend/scripts/uniexam.mjs stop",
-    "logs": "node backend/scripts/uniexam.mjs logs",
-    "status": "node backend/scripts/uniexam.mjs status",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run typecheck",
-    "migrate": "node backend/scripts/uniexam.mjs migrate",
-    "seed": "node backend/scripts/uniexam.mjs seed",
-    "create-admin": "node backend/scripts/uniexam.mjs create-admin",
-    "change-password": "node backend/scripts/uniexam.mjs change-password",
     "migrate:node": "tsx database/node/scripts/migrate.ts",
     "seed:node": "tsx database/node/scripts/seed-demo.ts",
     "create-admin:node": "tsx backend/scripts/create-admin.ts",

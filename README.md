@@ -1,120 +1,80 @@
-# UniExam — website thi trực tuyến
+# UniExam — hệ thống thi trực tuyến trên Hybrid Cloud
 
-Giao diện React dùng backend Python/FastAPI và một database PostgreSQL chung. Admin quản lý tài khoản; giáo viên soạn câu hỏi, tạo đề, hẹn giờ thi và công bố kết quả; sinh viên làm bài và xem điểm sau công bố. Hỗ trợ trắc nghiệm nhiều đáp án và điền vào chỗ trống.
+Website thi trắc nghiệm và điền khuyết. Admin quản lý tài khoản; giáo viên soạn câu hỏi, tạo đề, hẹn giờ thi và công bố kết quả; sinh viên làm bài và xem điểm sau khi công bố.
+
+Hệ thống chạy trên hai cloud nối với nhau bằng WireGuard:
+
+| Máy | Vai trò | Thành phần |
+|---|---|---|
+| **uniexam-public** — AWS EC2, `13.211.215.60`, WireGuard `10.200.0.1` | Tiếp nhận người dùng | Nginx + Certbot (HTTPS), container frontend (React + Nginx), `public-api` (gateway) |
+| **uniexam-private** — OpenStack, floating IP `172.24.4.252`, WireGuard `10.200.0.2` | Nghiệp vụ và dữ liệu | `private-api`, `grading-worker`, PostgreSQL, Redis, ổ Cinder `/srv/uniexam-data` |
+
+Luồng request:
+
+- `https://<domain>/api/*` → Nginx → `public-api` (gateway) → WireGuard → `private-api :8080`
+- `https://<domain>/exam-api/*` (lúc làm bài) → Nginx → WireGuard → `private-api :8080`
+- Chỉ `private-api` đọc ghi PostgreSQL. Khi nộp bài, `private-api` ghi mã bài vào Redis Stream; `grading-worker` đọc Redis rồi gọi `private-api` (`/grading/claim`, `/grading/{id}/result`, kèm `INTERNAL_API_KEY`) để nhận bài và trả điểm.
+- PostgreSQL và Redis không mở cổng ra ngoài; `private-api` chỉ nghe trên `10.200.0.2:8080`.
+
+Hướng dẫn triển khai từng máy: [README.production.md](README.production.md).
 
 ## Cấu trúc mã nguồn
 
 ```text
 UniExam-Demo/
 ├── backend/
-│   ├── uniexam/                 # FastAPI: tài khoản, câu hỏi, đề, thi, chấm, kết quả
-│   ├── contracts/               # Kiểu dữ liệu và hợp đồng API dùng chung
-│   ├── node/                    # Backend Node.js cũ và thư viện liên quan
-│   ├── scripts/                 # Khởi động và công cụ quản trị
-│   ├── Dockerfile
-│   └── compose.yaml
-├── frontend/
-│   ├── src/                     # Giao diện React
-│   ├── public/
-│   ├── Dockerfile
-│   └── nginx.conf
+│   ├── uniexam/                  # Python/FastAPI
+│   │   ├── public_app.py         # public-api: gateway chuyển tiếp sang private-api
+│   │   ├── exam_app.py           # private-api: toàn bộ router nghiệp vụ + vòng lifecycle
+│   │   ├── worker.py             # grading-worker: đọc Redis, gọi private-api để chấm
+│   │   ├── routers/              # accounts, questions, papers, exams, sessions, grading, results
+│   │   ├── services/             # lifecycle kỳ thi, chính sách công bố kết quả
+│   │   └── cli.py                # init-db, create-admin, change-password, seed-demo, import-legacy
+│   ├── compose.public.yaml       # stack chạy trên uniexam-public
+│   ├── compose.private.yaml      # stack chạy trên uniexam-private
+│   ├── Dockerfile                # image Python dùng chung cho cả 3 service
+│   ├── scripts/healthcheck-private.sh  # giám sát bằng cron trên uniexam-private
+│   ├── contracts/                # kiểu dữ liệu dùng chung với frontend
+│   └── node/                     # backend Node.js cũ (giữ lại vì là workspace npm của frontend)
+├── frontend/                     # React + Nginx (nginx.conf định tuyến /api và /exam-api)
 ├── database/
-│   ├── uniexam_database/        # Schema PostgreSQL và migration Alembic đang dùng
-│   ├── node/                    # Schema, migration, seed và thư viện DB Node cũ
-│   ├── design/                  # ERD, tài liệu thiết kế và SQL tham khảo
-│   └── pyproject.toml           # Đóng gói tài nguyên DB cho backend Python
-├── docs/                        # Tài liệu chung
-├── docker-compose.yml           # Chạy cả hệ thống
-└── package.json
+│   ├── uniexam_database/         # schema.sql + migration Alembic đang dùng
+│   ├── design/                   # tài liệu thiết kế DB
+│   └── node/                     # DB Node.js cũ (workspace npm)
+├── docs/                         # đặc tả, cây thư mục
+├── .env.private.example          # mẫu .env cho uniexam-private
+└── .env.public.example           # mẫu .env cho uniexam-public
 ```
 
-Backend tự cài package database từ `../database`. Docker đóng gói cả hai, nên migration hoạt động khi triển khai mà không phụ thuộc đường dẫn trên máy cá nhân.
+`backend/node` và `database/node` không còn chạy, nhưng **không được xóa**: `package.json` khai báo chúng là workspace và `frontend/Dockerfile` cần `package.json` của chúng để `npm ci` khớp với `package-lock.json`.
 
-## Chạy website
+## Tài khoản
 
-Mở Docker Desktop, chạy tại thư mục dự án:
+Tạo admin đầu tiên trên uniexam-private:
 
-```powershell
-cd D:\project\UniExam-Demo
-npm start
+```bash
+docker compose -f backend/compose.private.yaml exec private-api python -m uniexam.cli create-admin <tên>
 ```
 
-Mở **http://localhost:8081**. Lệnh tự tìm Docker Desktop trên Windows kể cả khi terminal chưa cập nhật PATH. Không cần cài Python hoặc npm install nếu chỉ chạy Docker và đã có Node.js.
+Sau đó admin tạo giáo viên và sinh viên trên trang **Quản lý tài khoản**. Mật khẩu cần 8–200 ký tự. Đổi mật khẩu khi quên:
 
-Nếu Docker đã có trong PATH, có thể dùng trực tiếp:
-
-```powershell
-docker compose up --build -d --wait
+```bash
+docker compose -f backend/compose.private.yaml exec private-api python -m uniexam.cli change-password <tên>
 ```
 
-Cấu hình gốc đọc chung `backend/compose.yaml`, giữ tên project `uniexam-python` và volume `uniexam-python_python_pgdata`. Chạy từ gốc hoặc từ `backend` đều dùng cùng một hệ thống. Cấu hình Node.js cũ được giữ trong `backend/node/compose.yaml` để tham khảo; luồng chạy mặc định đã dùng Python.
-
-| Thành phần | Địa chỉ |
-|---|---|
-| Website | http://localhost:8081 |
-| Tài liệu API quản lý | http://localhost:4100/docs |
-| Tài liệu API làm bài | http://localhost:4101/docs |
-| Kiểm tra worker | http://localhost:4102/health |
-| PostgreSQL | localhost:5433, database `uniexam_python` |
-
-Frontend gọi `/api` và `/exam-api` qua Nginx trên cùng địa chỉ website. API khởi động sau migration và kiểm tra database; worker và frontend chờ API sẵn sàng. Nginx cập nhật địa chỉ container khi API khởi động lại.
-
-## Tài khoản và mật khẩu
-
-Đăng nhập bằng tài khoản đang có trong database. Sửa mật khẩu trong file seed không cập nhật tài khoản đã tồn tại.
-
-Admin vào **Quản lý tài khoản → Tạo tài khoản** để thêm giáo viên, sinh viên hoặc quản trị viên; **Cập nhật** để đổi thông tin/mật khẩu. Mật khẩu tạo/đổi cần 8–200 ký tự.
-
-Khi cần đổi mật khẩu quản trị mà không đăng nhập được:
-
-```powershell
-npm run change-password -- admin
-```
-
-Lệnh yêu cầu nhập mật khẩu mới hai lần và ẩn nội dung. Đổi trực tiếp tài khoản hiện có, không cần sửa seed hoặc build lại website.
-
-Trên máy mới chưa có tài khoản, tạo admin riêng:
-
-```powershell
-npm run create-admin -- quantri --name "Quản trị viên"
-```
-
-Hoặc chạy `npm run seed` để thêm demo theo cấu hình trong `backend/uniexam/cli.py`. Seed không đặt lại mật khẩu đã tồn tại; không tự chạy mỗi lần khởi động.
+Database chỉ lưu bản băm Argon2 của mật khẩu, không xem lại được mật khẩu gốc.
 
 ## Quy trình sử dụng
 
 1. Admin tạo tài khoản giáo viên và sinh viên.
-2. Giáo viên vào Ngân hàng câu hỏi, nhập câu trắc nghiệm hoặc điền khuyết cùng đáp án và điểm.
-3. Tạo đề: chọn câu thủ công, nhập thêm ngay trên web hoặc chọn tự động theo chương/chủ đề/độ khó. Xem lại rồi lưu; đề giữ bản sao câu hỏi tại thời điểm tạo.
-4. Tạo kỳ thi, chọn đề, giờ bắt đầu/kết thúc, thời lượng và mã sinh viên dự thi. Có thể hẹn thời điểm đề hiển thị; sinh viên chỉ bắt đầu từ giờ thi.
-5. Sinh viên làm bài, tự lưu đáp án, nộp bài. Hết giờ hệ thống tự nộp và worker chấm bài.
-6. Giáo viên kiểm tra rồi bấm **Công bố kết quả**. Được công bố sớm khi mọi thí sinh đã nộp và chấm xong. Nếu có thí sinh vắng, đợi hết giờ; hệ thống không tự công bố điểm.
+2. Giáo viên nhập câu hỏi trắc nghiệm hoặc điền khuyết vào ngân hàng câu hỏi.
+3. Tạo đề: chọn câu thủ công hoặc tự động theo chủ đề và độ khó. Đề giữ bản sao câu hỏi tại thời điểm tạo.
+4. Tạo kỳ thi, chọn đề, giờ bắt đầu, giờ kết thúc, thời lượng và danh sách sinh viên, rồi phát hành. Sinh viên có email nhận ngay email lịch thi (hoặc vào giờ công bố nếu có hẹn giờ) khi bật `EMAIL_ENABLED`.
+5. Sinh viên làm bài; mỗi câu được lưu ngay. Hết giờ hệ thống tự nộp. Worker chấm bài nền.
+6. Giáo viên kiểm tra rồi bấm **Công bố kết quả** (chỉ được khi không còn ai đang làm và mọi bài đã chấm xong).
 
-## Vận hành và dữ liệu
+## Chưa có trong bản này
 
-```powershell
-npm run status
-npm run logs
-npm run stop
-npm start
-```
-
-`stop` giữ dữ liệu. Đổi cổng/cấu hình bằng cách sao chép `.env.example` ở gốc thành `.env` rồi chỉnh trước khi chạy. Nên quản lý cấu hình ở gốc, tránh giữ hai file `.env` có giá trị khác nhau ở gốc và `backend`.
-
-Dữ liệu Node cũ trên máy này đã nhập sang Python. Sau khi gộp: 7 tài khoản, 13 câu hỏi, 3 đề thi, 3 kỳ thi, 2 bài nộp và 2 kết quả chấm. Tài khoản trùng tên giữ mật khẩu bản Python. Database nguồn giữ nguyên; backup trước khi nhập nằm trong `backups/`, được bỏ qua bởi Git/Docker build.
-
-Công cụ nhập có dry-run, transaction toàn bộ, kiểm tra xung đột, giữ hash bcrypt cho tài khoản nhập mới. Đây là chuyển dữ liệu một chiều, không đồng bộ hai database sau mỗi lần sửa. Xem [hướng dẫn chuyển dữ liệu](backend/IMPORT-LEGACY.md).
-
-## Phát triển
-
-Cần Node.js 20+, Python 3.11+ và uv khi phát triển ngoài Docker.
-
-```powershell
-npm ci
-uv sync --project backend
-npm run typecheck
-```
-
-Kiểm thử mới và các thay đổi kiểm thử được giữ tại máy phát triển, không nằm trong lần cập nhật này.
-
-Bản hiện tại chạy local. Khi đưa lên máy chủ thật, cần HTTPS, khóa JWT/nội bộ riêng, backup và kiểm thử tải. Chưa có refresh token, email thông báo hoặc giám sát thi bằng camera.
+- S3 (`uniexam-submission-442532936214-ap-southeast-2`) và DynamoDB (`uniexam-metadata`) đã tạo trên AWS nhưng code chưa dùng.
+- Chưa có script backup PostgreSQL tự động.
+- Chưa có refresh token, email nhắc trước giờ thi, giám sát thi bằng camera.

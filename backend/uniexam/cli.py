@@ -67,7 +67,7 @@ def main():
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="UniExam Python administration")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("init-db", help="Apply Alembic migrations to a NEW Python database")
+    commands.add_parser("init-db", help="Apply pending Alembic migrations (creates tables on a new database)")
     admin = commands.add_parser("create-admin")
     admin.add_argument("username")
     admin.add_argument("--name", default="Quản trị viên")
@@ -78,7 +78,24 @@ def main():
     legacy.add_argument("--user-conflicts", choices=["error", "reuse-target"], default="error")
     legacy.add_argument("--apply", action="store_true", help="Commit the import after reviewing a successful dry-run")
     commands.add_parser("seed-demo")
+    test_mail = commands.add_parser("send-test-email", help="Send one test email with the current SMTP settings")
+    test_mail.add_argument("to")
     args = parser.parse_args()
+    if args.command == "send-test-email":
+        from email.message import EmailMessage
+        from .notifications import smtp_connect
+        message = EmailMessage()
+        message["Subject"] = "[UniExam] Email thử"
+        message["From"] = settings.mail_from
+        message["To"] = args.to
+        message.set_content("Cấu hình SMTP của UniExam hoạt động. Sinh viên sẽ nhận lịch thi qua địa chỉ email này.")
+        client = smtp_connect()
+        try:
+            client.send_message(message)
+        finally:
+            client.quit()
+        print(f"Đã gửi email thử tới {args.to}. Bật EMAIL_ENABLED=true để gửi lịch thi tự động.")
+        return
     if args.command == "init-db":
         migrate()
         print("Đã áp migration.")

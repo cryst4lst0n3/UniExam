@@ -15,9 +15,23 @@ class Settings(BaseSettings):
     public_api_url: str = "http://localhost:4100"
     frontend_url: str = "http://localhost:8081"
     worker_url: str = "http://localhost:4102"
+    redis_url: str = "redis://localhost:6379/0"
+    grading_queue_name: str = "uniexam:grading"
+    grading_queue_group: str = "grading-workers"
     grading_poll_seconds: float = Field(default=2, gt=0)
     lifecycle_interval_seconds: float = Field(default=5, gt=0)
     lifecycle_enabled: bool = True
+    # Email thông báo lịch thi (SMTP: Gmail, Amazon SES SMTP, Mailpit khi dev...)
+    email_enabled: bool = False
+    smtp_host: str = "localhost"
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
+    mail_from: str = "UniExam <no-reply@localhost>"
+    app_public_url: str = "http://localhost:5173"
+    email_poll_seconds: float = Field(default=10, gt=0)
 
     @model_validator(mode="after")
     def secure_production(self):

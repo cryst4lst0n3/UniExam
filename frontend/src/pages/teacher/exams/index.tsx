@@ -22,6 +22,7 @@ export default function ExamsPage() {
   const [deleting, setDeleting] = useState<TeacherExam | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<unknown>();
+  const [notice, setNotice] = useState<string>();
 
   const open = async (exam: TeacherExam) => {
     setOpening(true);
@@ -59,6 +60,7 @@ export default function ExamsPage() {
         </Button>
       </PageHeader>
       {openError && <Alert>{openError}</Alert>}
+      {notice && <Alert kind="success">{notice}</Alert>}
       <Card>
         <div className="filters">
           <select value={status} onChange={(e) => { setStatus(e.target.value as ExamStatus | ''); setPage(1); }} aria-label="Lọc theo trạng thái">
@@ -129,7 +131,10 @@ export default function ExamsPage() {
           <ExamForm
             exam={editing.mode === 'edit' ? editing.exam : undefined}
             audience={editing.mode === 'edit' ? editing.audience : undefined}
-            onChanged={list.reload}
+            onChanged={(message) => {
+              list.reload();
+              if (message) setNotice(message);
+            }}
             onClose={() => setEditing(null)}
           />
         </Modal>

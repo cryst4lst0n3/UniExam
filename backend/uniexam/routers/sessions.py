@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from uniexam.common import Schema, dto, dump_json, now_utc
 from uniexam.db import get_db, many, one, run
+from uniexam.grading_queue import enqueue
 from uniexam.errors import AppError
 from uniexam.security import student_user
 
@@ -68,6 +69,8 @@ def finalize_session(db: Session, session_id: UUID, reason: str = "student") -> 
             session=session_id, exam=session["exam_id"], student=session["student_id"], answers=dump_json(snapshot),
             submitted_at=finished["submitted_at"])
         duplicate = False
+    # Redis is the transport layer; PostgreSQL remains the durable source of truth.
+    enqueue(str(sub["id"]))
     answered = sum(bool(answer.get("selected_option_ids") or str(answer.get("text_answer") or "").strip()) for answer in snapshot)
     return dto({"submission_id": sub["id"], "already_submitted": duplicate,
                 "total": total, "answered": answered, "unanswered": max(0, total - answered), "status": sub["status"]})
