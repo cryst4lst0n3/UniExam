@@ -103,5 +103,14 @@ export interface ExamResults {
   exam: { id: string; title: string; subject: string; status: string; resultsPublished: boolean; resultsPublishedAt: string | null };
   rows: ResultRow[];
   publication: ResultsPublication;
-  stats: { audience: number; started: number; submitted: number; graded: number; averageScore: number | null };
+  stats: {
+    audience: number;
+    started: number;
+    submitted: number;
+    graded: number;
+    averageScore: number | null;
+    medianScore: number | null;
+    minScore: number | null;
+    maxScore: number | null;
+  };
 }

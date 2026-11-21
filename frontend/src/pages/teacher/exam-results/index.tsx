@@ -8,6 +8,7 @@ import { PublishResults } from '../../../features/publish-results';
 import { examStatusLabel, formatDateTime, formatScore, submissionStatusLabel, useAsync } from '../../../shared/lib';
 import { Alert, Badge, Button, Card, ErrorAlert, Modal, PageHeader, Spinner, type BadgeTone } from '../../../shared/ui';
 import type { ExamStatus } from '@uniexam/contracts';
+import { ScoreDistribution } from './ScoreDistribution';
 
 const TONE: Record<SubmissionStatus, BadgeTone> = { pending_grading: 'gray', grading: 'blue', graded: 'green', failed: 'red' };
 
@@ -112,9 +113,14 @@ function ResultsOfExam({ examId }: { examId: string }) {
           <Stat label="Đã vào thi" value={stats.started} />
           <Stat label="Đã nộp" value={stats.submitted} />
           <Stat label="Đã chấm" value={stats.graded} />
-          <Stat label="Điểm trung bình" value={stats.averageScore === null ? '—' : formatScore(stats.averageScore)} />
+          <Stat label="Điểm trung bình" value={formatScore(stats.averageScore).replace('.', ',')} />
+          <Stat label="Trung vị" value={formatScore(stats.medianScore).replace('.', ',')} />
+          <Stat label="Cao nhất" value={formatScore(stats.maxScore).replace('.', ',')} />
+          <Stat label="Thấp nhất" value={formatScore(stats.minScore).replace('.', ',')} />
         </div>
       </Card>
+
+      <ScoreDistribution rows={rows} stats={stats} />
 
       <Card>
         <div className="table-wrap">

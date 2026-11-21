@@ -1,6 +1,7 @@
 """Teacher result management and publication-gated student reviews."""
 
 from decimal import Decimal
+from statistics import median
 from typing import Any, Literal
 from uuid import UUID
 
@@ -139,8 +140,9 @@ def exam_results(exam_id: UUID, db: Session = Depends(get_db, scope="function"),
           WHERE a.exam_id = :exam_id ORDER BY u.username""",
         exam_id=exam_id,
     )
-    graded = [row for row in rows if row["submission_status"] == "graded" and row["score"] is not None and row["max_score"] is not None]
-    average = round(sum((row["score"] for row in graded), Decimal(0)) / len(graded), 2) if graded else None
+    graded = [row for row in rows if row["submission_status"] == "graded" and row["score"] is not None and row["max_score"] is not None and row["max_score"] > 0]
+    scores = [row["score"] for row in graded]
+    average = round(sum(scores, Decimal(0)) / len(scores), 2) if scores else None
     return dto({
         "exam": exam,
         "rows": rows,
@@ -148,6 +150,9 @@ def exam_results(exam_id: UUID, db: Session = Depends(get_db, scope="function"),
         "stats": {
             "audience": len(rows), "started": sum(row["session_status"] is not None for row in rows),
             "submitted": sum(row["submission_id"] is not None for row in rows), "graded": len(graded), "average_score": average,
+            "median_score": round(median(scores), 2) if scores else None,
+            "min_score": round(min(scores), 2) if scores else None,
+            "max_score": round(max(scores), 2) if scores else None,
         },
     })
 
