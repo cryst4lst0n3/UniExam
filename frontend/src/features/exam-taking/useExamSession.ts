@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sessionApi } from '../../entities/submission/api';
 import type { SavedAnswer, SessionPayload, SubmitResult } from '../../entities/submission/types';
 import { Autosaver, type SaveStatus } from './autosave';
+import { ApiError } from '../../shared/api';
 
 const EMPTY: SavedAnswer = { selectedOptionIds: [], flagged: false };
 
@@ -15,6 +16,8 @@ export function useExamSession(sessionId: string) {
   const [error, setError] = useState<Error>();
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [expired, setExpired] = useState(false);
+  const [expiryError, setExpiryError] = useState<Error>();
   /** serverTime - Date.now() tại lúc tải: bù lệch đồng hồ giữa máy sinh viên và server. */
   const [offsetMs, setOffsetMs] = useState(0);
   const activeSession = useRef(sessionId);
@@ -75,6 +78,8 @@ export function useExamSession(sessionId: string) {
     setAnswers({});
     setError(undefined);
     setSaveStatus('idle');
+    setExpired(false);
+    setExpiryError(undefined);
     load()
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e : new Error(String(e))))
       .finally(() => !cancelled && setLoading(false));
@@ -122,13 +127,35 @@ export function useExamSession(sessionId: string) {
     return result;
   }, [saver, sessionId, load]);
 
-  /** Hết giờ: server tự nộp khi tải lại phiên. */
+  // Lock the UI at the deadline, even when the final server response is delayed.
+  // Retry status checks because server time/network latency can differ slightly.
+  useEffect(() => {
+    if (!expired || payload?.session.status !== 'in_progress') return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      try {
+        await load();
+        if (!cancelled) setExpiryError(undefined);
+      } catch (reason) {
+        if (cancelled) return;
+        if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403)) {
+          setExpiryError(new Error('Phiên đăng nhập đã thay đổi. Hãy đăng nhập lại đúng tài khoản sinh viên để xem bài đã nộp.'));
+          return;
+        }
+        setExpiryError(new Error('Đã hết giờ và giao diện đã khóa. Đang kết nối lại để kiểm tra bài nộp trên máy chủ.'));
+      }
+      if (!cancelled) timer = setTimeout(() => void check(), 2000);
+    };
+    void check();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [expired, payload?.session.status, load]);
+
+  /** Hết giờ: khóa ngay rồi kiểm tra trạng thái tự nộp của server. */
   const expire = useCallback(() => {
-    void saver.current
-      ?.flush()
-      .then(() => load())
-      .catch(() => undefined);
-  }, [saver, load]);
+    setExpired(true);
+    void saver.current?.flush().catch(() => undefined);
+  }, []);
 
   const counts = useMemo(() => {
     const questions = payload?.questions ?? [];
@@ -137,5 +164,5 @@ export function useExamSession(sessionId: string) {
     return { total: questions.length, answered, unanswered: questions.length - answered, flagged };
   }, [payload, answers]);
 
-  return { payload, loading, error, saveStatus, offsetMs, answerOf, select, fillBlank, clear, toggleFlag, submit, expire, counts };
+  return { payload, loading, error, expired, expiryError, saveStatus, offsetMs, answerOf, select, fillBlank, clear, toggleFlag, submit, expire, counts };
 }

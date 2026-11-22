@@ -20,6 +20,7 @@ interface RequestOptions {
   body?: unknown;
   query?: Query;
   signal?: AbortSignal;
+  keepalive?: boolean;
 }
 
 function buildUrl(base: string, path: string, query?: Query): string {
@@ -50,7 +51,8 @@ export function createClient(basePath: string) {
         method,
         headers,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-        signal: opts.signal
+        signal: opts.signal,
+        keepalive: opts.keepalive
       });
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') throw err;
@@ -79,7 +81,7 @@ export function createClient(basePath: string) {
 
   return {
     get: <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>('GET', path, { query, signal }),
-    post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body: body ?? {} }),
+    post: <T>(path: string, body?: unknown, options?: Pick<RequestOptions, 'keepalive' | 'signal'>) => request<T>('POST', path, { ...options, body: body ?? {} }),
     put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body: body ?? {} }),
     delete: <T>(path: string) => request<T>('DELETE', path)
   };

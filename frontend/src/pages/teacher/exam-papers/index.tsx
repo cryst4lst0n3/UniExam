@@ -3,7 +3,7 @@ import { paperApi } from '../../../entities/exam/api';
 import type { PaperListItem } from '../../../entities/exam/types';
 import { PaperBuilder } from '../../../features/paper-builder';
 import { difficultyLabel, formatDateTime, formatScore, optionLetter, useAsync } from '../../../shared/lib';
-import { Alert, Badge, Button, Card, ConfirmDialog, ErrorAlert, Modal, PageHeader, Spinner } from '../../../shared/ui';
+import { Alert, Badge, Button, Card, ConfirmDialog, ErrorAlert, Modal, PageHeader, QuestionImage, Spinner } from '../../../shared/ui';
 
 /** UC02B: trang "Đề thi". */
 export default function ExamPapersPage() {
@@ -133,6 +133,7 @@ function PaperView({ id, onClose }: { id: string; onClose: () => void }) {
                     {formatScore(q.points)} điểm · {difficultyLabel[q.difficulty]}
                   </span>
                 </div>
+                <QuestionImage src={q.imageDataUrl} alt={`Hình minh họa câu ${q.position}`} />
                 {q.type === 'fill_blank' ? (
                   <div className="review-opt correct">Đáp án được chấp nhận: {q.correctOptionIds.join(' / ')}</div>
                 ) : q.options.map((o, i) => (

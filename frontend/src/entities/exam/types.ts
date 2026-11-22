@@ -83,6 +83,7 @@ export interface PaperQuestion {
   type: string;
   position: number;
   content: string;
+  imageDataUrl?: string | null;
   options: Array<{ id: string; text: string }>;
   correctOptionIds: string[];
   points: number;

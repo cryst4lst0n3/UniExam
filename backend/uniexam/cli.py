@@ -46,8 +46,8 @@ def seed_demo():
                 q = one(db, """INSERT INTO questions(owner_id,subject,difficulty,type,content,options,correct_option_ids,accepted_answers,points)
                   VALUES (:owner,'Tổng hợp','easy',:type,:content,CAST(:options AS jsonb),:correct,:accepted,1) RETURNING id""",
                   owner=teacher, type=kind, content=content, options=dump_json(options), correct=correct, accepted=accepted)["id"]
-                run(db, """INSERT INTO exam_paper_questions(paper_id,question_id,position,type,content,options,correct_option_ids,accepted_answers,points,difficulty)
-                  SELECT :paper,id,:position,type,content,options,correct_option_ids,accepted_answers,points,difficulty FROM questions WHERE id=:q""",
+                run(db, """INSERT INTO exam_paper_questions(paper_id,question_id,position,type,content,image_data_url,options,correct_option_ids,accepted_answers,points,difficulty)
+                  SELECT :paper,id,:position,type,content,image_data_url,options,correct_option_ids,accepted_answers,points,difficulty FROM questions WHERE id=:q""",
                   paper=paper, position=position, q=q)
             start = now_utc() + timedelta(minutes=10)
             exam = one(db, """INSERT INTO exams(owner_id,paper_id,title,subject,start_time,end_time,duration_minutes,question_count)
