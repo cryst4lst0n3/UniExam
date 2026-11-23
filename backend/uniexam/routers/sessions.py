@@ -240,4 +240,8 @@ def record_fullscreen_event(session_id: UUID, body: FullscreenEvent, db: DB, use
         if saved["session_id"] != session_id or saved["type"] != body.type or saved["client_time"] != body.client_time:
             raise AppError(409, "Mã sự kiện đã được sử dụng", "EVENT_CONFLICT")
         response.status_code = 200
+    if body.type == "fullscreen_exit":
+        # Commit the alert atomically with the event; UUID retries cannot create duplicates.
+        run(db, """INSERT INTO admin_exam_alerts(event_id) VALUES (:event)
+            ON CONFLICT(event_id) DO NOTHING""", event=body.id)
     return dto(saved)
